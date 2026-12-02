@@ -105,7 +105,7 @@ class MediaCardPresenter(
                             ).toInt()
                     Glide
                         .with(cardView)
-                        .load(File(media.thumbnailPath!!))
+                        .load(File(media.thumbnailPath))
                         .format(DecodeFormat.PREFER_ARGB_8888)
                         .transform(CenterCrop(), TopRoundedCorners(cornerPx))
                         .signature(ObjectKey(media.messageId.toString()))

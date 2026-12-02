@@ -15,6 +15,7 @@ import androidx.leanback.app.BrowseSupportFragment
 import androidx.leanback.widget.ArrayObjectAdapter
 import androidx.leanback.widget.DiffCallback
 import androidx.leanback.widget.HeaderItem
+import androidx.leanback.widget.ItemBridgeAdapter
 import androidx.leanback.widget.ListRow
 import androidx.leanback.widget.ListRowPresenter
 import androidx.leanback.widget.OnItemViewClickedListener
@@ -153,7 +154,7 @@ class BrowseFragment :
                             lastChatKey = chatKey
                             pendingFocusFirstItem = true
                         }
-                        val rawTitle = state.selectedChatTitle ?: ""
+                        val rawTitle = state.selectedChatTitle
                         val boldTitle =
                             SpannableString(rawTitle).apply {
                                 setSpan(StyleSpan(Typeface.BOLD), 0, rawTitle.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
@@ -191,8 +192,9 @@ class BrowseFragment :
         val rowsGrid = getRowsSupportFragment()?.verticalGridView ?: return
         rowsGrid.setSelectedPosition(0)
         rowsGrid.post {
-            val vh = rowsGrid.findViewHolderForAdapterPosition(0) as? ListRowPresenter.ViewHolder
-            val mediaGrid = vh?.gridView ?: return@post
+            val bridgeVh = rowsGrid.findViewHolderForAdapterPosition(0) as? ItemBridgeAdapter.ViewHolder ?: return@post
+            val rowVh = bridgeVh.viewHolder as? ListRowPresenter.ViewHolder ?: return@post
+            val mediaGrid = rowVh.gridView
             mediaGrid.layoutManager?.scrollToPosition(0)
             mediaGrid.setSelectedPosition(0)
             mediaGrid.requestFocus()

@@ -7,30 +7,29 @@ plugins {
 android {
     namespace = "com.saiesh.tele"
     compileSdk {
-        version = release(36)
+        version = release(37)
     }
 
-    val properties = Properties().apply {
-        val localProperties = rootProject.file("local.properties")
-        if (localProperties.exists()) {
-            localProperties.inputStream().use { stream ->
-                load(stream)
+    val localPropertiesFile = rootProject.file("local.properties")
+    val localProperties =
+        providers.provider {
+            Properties().apply {
+                if (localPropertiesFile.isFile) {
+                    localPropertiesFile.inputStream().use(::load)
+                }
             }
         }
-    }
 
-    val releaseStoreFile = properties.getProperty("RELEASE_STORE_FILE")
-        ?: System.getenv("RELEASE_STORE_FILE")
-        ?: ""
-    val releaseStorePassword = properties.getProperty("RELEASE_STORE_PASSWORD")
-        ?: System.getenv("RELEASE_STORE_PASSWORD")
-        ?: ""
-    val releaseKeyAlias = properties.getProperty("RELEASE_KEY_ALIAS")
-        ?: System.getenv("RELEASE_KEY_ALIAS")
-        ?: ""
-    val releaseKeyPassword = properties.getProperty("RELEASE_KEY_PASSWORD")
-        ?: System.getenv("RELEASE_KEY_PASSWORD")
-        ?: ""
+    fun configValue(name: String): String =
+        localProperties.get().getProperty(name)?.trim()
+            ?: providers.gradleProperty(name).orNull?.trim()
+            ?: System.getenv(name)?.trim()
+            ?: ""
+
+    val releaseStoreFile = configValue("RELEASE_STORE_FILE")
+    val releaseStorePassword = configValue("RELEASE_STORE_PASSWORD")
+    val releaseKeyAlias = configValue("RELEASE_KEY_ALIAS")
+    val releaseKeyPassword = configValue("RELEASE_KEY_PASSWORD")
 
     signingConfigs {
         create("release") {
@@ -50,15 +49,10 @@ android {
         versionCode = 3
         versionName = "0.1"
 
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
-        }
-
-        val apiId = properties.getProperty("TELEGRAM_API_ID") ?: ""
-        val apiHash = properties.getProperty("TELEGRAM_API_HASH") ?: ""
+        val apiId = configValue("TELEGRAM_API_ID")
+        val apiHash = configValue("TELEGRAM_API_HASH")
         buildConfigField("String", "TELEGRAM_API_ID", "\"$apiId\"")
         buildConfigField("String", "TELEGRAM_API_HASH", "\"$apiHash\"")
-
     }
 
     buildTypes {
@@ -73,10 +67,6 @@ android {
             )
         }
     }
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_11
-        targetCompatibility = JavaVersion.VERSION_11
-    }
 
     splits {
         abi {
@@ -87,12 +77,14 @@ android {
         }
     }
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+
     buildFeatures {
         buildConfig = true
     }
-
-
-
 }
 
 dependencies {
@@ -105,6 +97,4 @@ dependencies {
     implementation(libs.androidx.recyclerview)
     implementation(project(":leanback-1.0.0"))
     implementation(libs.glide)
-
-
 }
