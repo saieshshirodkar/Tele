@@ -1,0 +1,82 @@
+.TH TOOLS 1 "December 2026" "Tele" "User Commands"
+.SH NAME
+jni, fetch_tdlib, apk, release_notes \- Tele developer utilities
+.SH SYNOPSIS
+.B uv run scripts/jni.py
+.B audit\fR|\fImanifest\fR|\fIverify\fR
+.RI [ options ]
+.PP
+.B uv run scripts/fetch_tdlib.py
+.RI [ options ]
+.PP
+.B uv run scripts/apk.py
+.B analyze\fR|\fIdiff\fR
+.RI [ options ]
+.PP
+.B uv run scripts/release_notes.py
+.RI [ options ]
+.SH DESCRIPTION
+Four focused utilities that complement
+.BR dev (1).
+All are standard-library-only Python scripts run through uv; no packages are
+downloaded. Run them from the repository root or set
+.B TELE_REPO\fR.
+.SH JNI
+.TP
+.B uv run scripts/jni.py audit \fR[\fB--abi\fI ABI\fR]\fR
+Deep native check: ELF header, size, soname, DT_NEEDED, PT_LOAD alignment
+(16 KB on arm64-v8a, 4 KB on armeabi-v7a), JNI_OnLoad, the five native method
+names, TDLib version string, and whether every C++/OpenSSL symbol undefined in
+libtdjni.so is defined by the three bundled dependencies. Repeat
+.B --abi
+to select folders.
+.TP
+.B uv run scripts/jni.py manifest \fR[\fB-o\fI FILE\fR]\fR
+Print or write SHA-256 checksums of all eight bundled libraries.
+.TP
+.B uv run scripts/jni.py verify \fR[\fI MANIFEST\fR]\fR
+Compare the current libraries against a manifest, defaulting to
+.IR scripts/jni.sha256 .
+.SH FETCH_TDLIB
+.TP
+.B uv run scripts/fetch_tdlib.py \fR[\fB--commit\fI REF\fR]\fR \fR[\fB--ndk\fI VERSION\fR]\fR \fR[\fB--android\fI API\fR]\fR \fR[\fB--out\fI DIR\fR]\fR \fR[\fB--apply\fR]\fR \fR[\fB--no-strip\fR]\fR
+Download a complete TGX-Android/tdlib JNI bundle: TdApi.java, Client.java,
+libtdjni.so, libsslx.so, libcryptox.so for both ABIs, plus libc++_shared.so
+extracted by HTTP range request from the matching NDK zip. Git LFS pointers are
+resolved automatically. Defaults to TGX main, NDK 30.0.16248370, Android 23.
+.PP
+The Java commit hash is checked against TGX
+.I version.txt
+and the staged tree is passed through
+.B jni audit
+before anything is installed. Without
+.BR --apply ,
+files land under
+.I /tmp/opencode/tdlib-fetch
+and nothing in the repository changes. With
+.BR --apply ,
+the staged files replace the repo copies. Set
+.B NDK
+to change the llvm-strip location used for the three dependency libraries.
+.SH APK
+.TP
+.B uv run scripts/apk.py analyze \fR[\fI APK\fR|\fIVARIANT\fR]\fR
+Show total size, byte share per group (native, dex, res, assets, other),
+per-ABI native totals and the ten largest entries.
+.TP
+.B uv run scripts/apk.py diff \fIOLD\fR \fINEW\fR
+Compare two APKs: total delta, group and ABI deltas, and the fifteen largest
+added, removed or changed entries. Useful for measuring R8, ABI splits or a
+dependency change. Both arguments also accept a variant name when no path is
+given as the first argument.
+.SH RELEASE_NOTES
+.TP
+.B uv run scripts/release_notes.py \fR[\fB--count\fI N\fR]\fR \fR[\fB--actor\fI USER\fR]\fR \fR[\fB--output\fI FILE\fR]\fR
+Generate notes in the exact format of the release workflow: optional
+"Released by @user" header followed by the last N non-merge commit subjects.
+Defaults to ten commits and the GITHUB_TRIGGERING_ACTOR environment variable.
+With no output file, prints to stdout.
+.SH EXIT STATUS
+Zero on success, one on a failed check or download.
+.SH SEE ALSO
+dev(1), README.md, AGENTS.md, .github/workflows/release.yml

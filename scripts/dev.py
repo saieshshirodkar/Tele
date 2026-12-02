@@ -358,7 +358,9 @@ def cmd_deps(args: argparse.Namespace) -> None:
     for key, spec in sorted(libraries.items()):
         artifact = spec.get("group", "") + ":" + spec.get("name", "")
         prefix = prefixes.get(key)
-        if prefix is None:
+        if key == "androidx-recyclerview":
+            state = "used (grid supertype)"
+        elif prefix is None:
             state = "test-only / not wired"
         else:
             state = "used" if prefix in source else "UNUSED"
