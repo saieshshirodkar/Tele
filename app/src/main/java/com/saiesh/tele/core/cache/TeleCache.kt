@@ -57,14 +57,12 @@ object TeleCache {
         }
     }
 
-    fun saveChatTitle(
-        chatId: Long,
-        title: String,
-    ) {
+    fun saveChatTitles(titles: Map<Long, String>) {
         val dir = cacheDir ?: return
-        val titles = loadAllChatTitles().toMutableMap()
-        titles[chatId] = title
-        File(dir, "chat_titles.dat").writeBytes(serialize(titles))
+        if (titles.isEmpty()) return
+        val all = loadAllChatTitles().toMutableMap()
+        all.putAll(titles)
+        File(dir, "chat_titles.dat").writeBytes(serialize(all))
     }
 
     fun loadChatTitle(chatId: Long): String? = loadAllChatTitles()[chatId]

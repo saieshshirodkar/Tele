@@ -25,6 +25,8 @@ class MediaViewModel(
     val uiState: StateFlow<MediaUiState> = _uiState
     private val pageSize = 30
     private var isInitialized = false
+    private var loadGeneration = 0
+    private var sidebarGeneration = 0
 
     private fun isMessageInSelectedChat(chatId: Long): Boolean {
         val state = _uiState.value
@@ -48,7 +50,7 @@ class MediaViewModel(
                 val item = MediaMapper.mapMessage(message)
                 item?.let { newItem ->
                     _uiState.update { current ->
-                        val exists = current.items.any { it.messageId == newItem.messageId }
+                        val exists = current.items.any { it.chatId == newItem.chatId && it.messageId == newItem.messageId }
                         if (exists) {
                             current
                         } else {
@@ -70,7 +72,7 @@ class MediaViewModel(
             if (inSelected) {
                 _uiState.update { current ->
                     current.copy(
-                        items = current.items.filterNot { update.messageIds.contains(it.messageId) },
+                        items = current.items.filterNot { it.chatId == update.chatId && update.messageIds.contains(it.messageId) },
                         focusVersion = current.focusVersion + 1,
                     )
                 }
@@ -86,7 +88,6 @@ class MediaViewModel(
             is TdApi.UpdateNewChat,
             is TdApi.UpdateChatAddedToList,
             is TdApi.UpdateChatRemovedFromList,
-            is TdApi.UpdateChatPosition,
             -> triggerSidebarRefresh()
         }
     }
@@ -147,7 +148,9 @@ class MediaViewModel(
                 nextFromMessageId = 0L,
             )
         }
+        val generation = ++loadGeneration
         repository.loadLatestMediaPaged(pageSize, null) { items, nextFromMessageId, error ->
+            if (generation != loadGeneration) return@loadLatestMediaPaged
             _uiState.update { current ->
                 current.copy(
                     items = items,
@@ -206,7 +209,9 @@ class MediaViewModel(
             )
         }
         updateSidebarSelection()
+        val generation = ++loadGeneration
         repository.loadChatMediaPaged(chatId, pageSize, null) { items, nextFromMessageId, error ->
+            if (generation != loadGeneration) return@loadChatMediaPaged
             _uiState.update { current ->
                 current.copy(
                     items = items,
@@ -254,7 +259,7 @@ class MediaViewModel(
         error: String?,
     ) {
         _uiState.update { current ->
-            val merged = (current.items + items).distinctBy { it.messageId }
+            val merged = (current.items + items).distinctBy { it.chatId to it.messageId }
             current.copy(
                 items = merged,
                 isLoadingMore = false,
@@ -303,6 +308,7 @@ class MediaViewModel(
     }
 
     private fun loadVideoChats() {
+        val generation = ++sidebarGeneration
         val selectedId = if (_uiState.value.isSavedMessagesSelected) null else _uiState.value.selectedChatId
         _uiState.update { current ->
             val updated =
@@ -313,6 +319,7 @@ class MediaViewModel(
             current.copy(videoChats = updated, isSidebarLoading = true, sidebarError = null)
         }
         repository.loadChatsWithVideos(15, selectedId) { chats, error ->
+            if (generation != sidebarGeneration) return@loadChatsWithVideos
             _uiState.update { current ->
                 current.copy(
                     videoChats = chats,
@@ -344,7 +351,7 @@ class MediaViewModel(
                 onResult(error)
             } else {
                 _uiState.update { current ->
-                    current.copy(items = current.items.filterNot { it.messageId == item.messageId })
+                    current.copy(items = current.items.filterNot { it.chatId == item.chatId && it.messageId == item.messageId })
                 }
                 onResult(null)
             }

@@ -178,11 +178,9 @@ class BrowseFragment :
         focusVersion: Int,
     ) {
         mediaAdapter.setItems(items, mediaDiff)
-        val shouldFocus =
-            pendingFocusFirstItem ||
-                (focusVersion != lastFocusVersion).also {
-                    lastFocusVersion = focusVersion
-                }
+        val focusVersionChanged = focusVersion != lastFocusVersion
+        lastFocusVersion = focusVersion
+        val shouldFocus = pendingFocusFirstItem || focusVersionChanged
         if (shouldFocus) {
             pendingFocusFirstItem = false
             focusMediaGrid()
@@ -292,10 +290,14 @@ class BrowseFragment :
 
     override fun onConfirmDelete(item: MediaItem) {
         mediaViewModel.deleteMediaItem(item) { error ->
-            if (error != null) {
-                Toast.makeText(requireActivity(), error, Toast.LENGTH_LONG).show()
-            } else {
-                Toast.makeText(requireActivity(), "Deleted", Toast.LENGTH_SHORT).show()
+            if (!isAdded) return@deleteMediaItem
+            requireActivity().runOnUiThread {
+                if (!isAdded) return@runOnUiThread
+                if (error != null) {
+                    Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
+                } else {
+                    Toast.makeText(requireContext(), "Deleted", Toast.LENGTH_SHORT).show()
+                }
             }
         }
     }

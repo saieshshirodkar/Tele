@@ -85,17 +85,13 @@ class TdLibMessageSource(
                     if (newMsg.chatId != botChat.id) return@updateHandler
                     val text = (newMsg.content as? TdApi.MessageText)?.text?.text ?: return@updateHandler
                     val replyTo = newMsg.replyTo as? TdApi.MessageReplyToMessage
-                    val isDirectReply = replyTo?.messageId == forwarded.id
-                    val containsLink = text.contains("https://", ignoreCase = true)
-
-                    if (isDirectReply || containsLink) {
-                        val link = extractFastLink(text)
-                        if (link != null && completed.compareAndSet(false, true)) {
-                            pendingFastLinks.remove(messageId)
-                            timeoutFuture.cancel(false)
-                            TdLibClient.removeUpdateHandler(updateHandler)
-                            onResult(link, null)
-                        }
+                    if (replyTo?.messageId != forwarded.id) return@updateHandler
+                    val link = extractFastLink(text) ?: return@updateHandler
+                    if (completed.compareAndSet(false, true)) {
+                        pendingFastLinks.remove(messageId)
+                        timeoutFuture.cancel(false)
+                        TdLibClient.removeUpdateHandler(updateHandler)
+                        onResult(link, null)
                     }
                 }
 

@@ -4,12 +4,18 @@ import com.saiesh.tele.core.tdlib.TdLibClient
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+
+private const val DOWNLOAD_TIMEOUT_SECONDS = 30L
 
 class TdLibFileSource(
     private val client: Client = TdLibClient.client,
 ) {
     private val pendingDownloads = ConcurrentHashMap<Int, MutableList<(String?) -> Unit>>()
+    private val scheduler = Executors.newSingleThreadScheduledExecutor()
 
     fun downloadThumbnail(
         fileId: Int,
@@ -48,10 +54,12 @@ class TdLibFileSource(
 
             val completed = AtomicBoolean(false)
             lateinit var updateHandler: (TdApi.Object?) -> Unit
+            var timeoutFuture: ScheduledFuture<*>? = null
 
             fun cleanup(path: String?) {
                 pendingDownloads.remove(fileId)
                 TdLibClient.removeUpdateHandler(updateHandler)
+                timeoutFuture?.cancel(false)
                 dispatch(path)
             }
 
@@ -70,6 +78,13 @@ class TdLibFileSource(
             }
 
             TdLibClient.addUpdateHandler(updateHandler)
+            timeoutFuture =
+                scheduler.schedule({
+                    if (completed.compareAndSet(false, true)) {
+                        client.send(TdApi.CancelDownloadFile(fileId, true)) {}
+                        cleanup(null)
+                    }
+                }, DOWNLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
             client.send(TdApi.DownloadFile(fileId, 32, 0, 0, true)) { downloadResult ->
                 when (downloadResult) {
                     is TdApi.File -> {
@@ -92,5 +107,6 @@ class TdLibFileSource(
 
     fun clearPending() {
         pendingDownloads.clear()
+        scheduler.shutdownNow()
     }
 }

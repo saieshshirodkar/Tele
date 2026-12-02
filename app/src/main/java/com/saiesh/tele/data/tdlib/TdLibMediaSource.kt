@@ -49,7 +49,7 @@ class TdLibMediaSource(
         limit: Int,
         onResult: (List<TdApi.Message>, String?) -> Unit,
     ) {
-        val query = TdApi.GetChatHistory(chatId, fromMessageId, 0, limit, false)
+        val query = TdApi.GetChatHistory(chatId, fromMessageId, 0, limit, true)
         client.send(query) { result ->
             when (result) {
                 is TdApi.Messages -> {

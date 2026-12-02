@@ -25,7 +25,7 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) {
             supportFragmentManager
                 .beginTransaction()
-                .replace(R.id.main_browse_fragment, BrowseFragment())
+                .replace(R.id.main_browse_fragment, AuthFragment())
                 .commitNow()
         }
         val authViewModel = ViewModelProvider(this)[AuthViewModel::class.java]

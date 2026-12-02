@@ -65,12 +65,9 @@ class TeleRepositoryImpl(
                         }
                         if (searchPending.decrementAndGet() == 0) {
                             chatSource.getChatsInOrder(SEARCH_LIMIT_PER_FILTER * 4) { orderedIds, _ ->
-                                val chatIdsToFetch = mutableListOf<Long>()
-                                if (savedChatId !in videoChats) {
-                                    chatIdsToFetch.add(savedChatId)
-                                }
+                                val chatIdsToFetch = mutableListOf(savedChatId)
                                 for (id in orderedIds) {
-                                    if (id in videoChats) {
+                                    if (id != savedChatId && id in videoChats) {
                                         chatIdsToFetch.add(id)
                                         if (chatIdsToFetch.size >= limit * 2 + 1) break
                                     }
@@ -101,6 +98,9 @@ class TeleRepositoryImpl(
         val chatMap = mutableMapOf<Long, VideoChatItem>()
 
         fun finish() {
+            TeleCache.saveChatTitles(
+                chatMap.filterKeys { it != savedChatId }.mapValues { it.value.title },
+            )
             val ordered = mutableListOf<VideoChatItem>()
             chatMap[savedChatId]?.let { ordered.add(it) }
             for (id in chatIds) {
@@ -150,7 +150,6 @@ class TeleRepositoryImpl(
                             if (pending.decrementAndGet() == 0) finish()
                             return@getChat
                         }
-                    TeleCache.saveChatTitle(chatId, title)
                     val isSelected = selectedChatId != null && chatId == selectedChatId
                     chatMap[chatId] =
                         VideoChatItem(
@@ -230,7 +229,7 @@ class TeleRepositoryImpl(
                     if (pending.decrementAndGet() == 0) {
                         val result =
                             collected
-                                .distinctBy { it.messageId }
+                                .distinctBy { it.chatId to it.messageId }
                                 .sortedByDescending { it.date }
                         val page = result.take(limit)
                         val nextId = if (result.size > limit) result[limit - 1].messageId else 0L
