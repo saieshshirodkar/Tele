@@ -13,14 +13,6 @@ import java.util.concurrent.atomic.AtomicLong;
  * Main class for interaction with the TDLib.
  */
 public final class Client {
-    static {
-        try {
-            System.loadLibrary("tdjni");
-        } catch (UnsatisfiedLinkError e) {
-            e.printStackTrace();
-        }
-    }
-
     /**
      * Interface for handler for results of queries to TDLib and incoming updates from TDLib.
      */
@@ -63,6 +55,20 @@ public final class Client {
     }
 
     /**
+     * Interface for interceptor of queries to the TDLib, e.g. of tests that answer some of them.
+     */
+    public interface Interceptor {
+        /**
+         * Callback called on each query before it is sent to the TDLib.
+         *
+         * @param query Query that is being sent.
+         * @return Answer to the query that result handler will receive instead of the answer of the
+         *         TDLib, or null to send the query to the TDLib.
+         */
+        TdApi.Object intercept(TdApi.Function<?> query);
+    }
+
+    /**
      * Exception class thrown when TDLib error occurred while performing {@link #execute(TdApi.Function)}.
      */
     public static class ExecutionException extends Exception {
@@ -91,7 +97,15 @@ public final class Client {
      *                         exception thrown from resultHandler. If it is null, then
      *                         defaultExceptionHandler will be called.
      */
-    public void send(TdApi.Function query, ResultHandler resultHandler, ExceptionHandler exceptionHandler) {
+    public void send(TdApi.Function<?> query, ResultHandler resultHandler, ExceptionHandler exceptionHandler) {
+        Interceptor interceptor = this.interceptor;
+        TdApi.Object answer = interceptor != null ? interceptor.intercept(query) : null;
+        if (answer != null) {
+            // The answer comes on the thread of results after answers to earlier queries
+            ResultHandler handler = resultHandler;
+            query = new TdApi.SetAlarm(0);
+            resultHandler = handler != null ? object -> handler.onResult(answer) : null;
+        }
         long queryId = currentQueryId.incrementAndGet();
         if (resultHandler != null) {
             handlers.put(queryId, new Handler(resultHandler, exceptionHandler));
@@ -107,8 +121,17 @@ public final class Client {
      *                      of the query or with TdApi.Error as parameter. If it is null, then
      *                      defaultExceptionHandler will be called.
      */
-    public void send(TdApi.Function query, ResultHandler resultHandler) {
+    public void send(TdApi.Function<?> query, ResultHandler resultHandler) {
         send(query, resultHandler, null);
+    }
+
+    /**
+     * Sets the interceptor of queries to the TDLib.
+     *
+     * @param interceptor Interceptor of queries, or null to send all queries to the TDLib.
+     */
+    public void setInterceptor(Interceptor interceptor) {
+        this.interceptor = interceptor;
     }
 
     /**
@@ -224,6 +247,7 @@ public final class Client {
     private static final AtomicLong clientCount = new AtomicLong();
 
     private static final ResponseReceiver responseReceiver = new ResponseReceiver();
+    private volatile Interceptor interceptor;
 
     private static class Handler {
         final ResultHandler resultHandler;
@@ -249,11 +273,11 @@ public final class Client {
 
     private static native int createNativeClient();
 
-    private static native void nativeClientSend(int nativeClientId, long eventId, TdApi.Function function);
+    private static native void nativeClientSend(int nativeClientId, long eventId, TdApi.Function<?> function);
 
     private static native int nativeClientReceive(int[] clientIds, long[] eventIds, TdApi.Object[] events, double timeout);
 
-    private static native TdApi.Object nativeClientExecute(TdApi.Function function);
+    private static native TdApi.Object nativeClientExecute(TdApi.Function<?> function);
 
     private static native void nativeClientSetLogMessageHandler(int maxVerbosityLevel, LogMessageHandler logMessageHandler);
 }
