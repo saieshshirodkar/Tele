@@ -16,9 +16,16 @@ Counts were taken on 2026-12-02 at commit 05f36ce against committed state. Comma
 | Release workflow jobs | 3 | `rg -n '^  (check-tag\|build\|release):$' .github/workflows/release.yml` |
 | Python helpers | 6 | `find scripts -maxdepth 1 -name '*.py' \| wc -l` |
 | Man pages | 2 | `find scripts -name '*.1' \| wc -l` |
-| Debug APK bytes | 51,625,923 | `uv run scripts/apk.py analyze` |
-| Native bytes in APK | 38,462,644 | `unzip -l app/build/outputs/apk/debug/app-debug.apk \| awk` |
-| Native share | 74.5 percent | Derived from the two byte counts |
+| APK variants | 3 | `find app/build/outputs/apk/debug -name '*.apk' \| wc -l` |
+| Universal file bytes | 43,950,197 | `stat -c %s app/build/outputs/apk/debug/app-universal-debug.apk` |
+| Universal uncompressed bytes | 51,625,923 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-universal-debug.apk` |
+| Universal native bytes | 38,462,644 | Same command, native row |
+| arm64 file bytes | 25,087,745 | `stat -c %s app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` |
+| arm64 native bytes | 19,621,520 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` |
+| armeabi file bytes | 24,288,755 | `stat -c %s app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk` |
+| armeabi native bytes | 18,841,124 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk` |
+
+Correction: the 51,625,923-byte figure first recorded for the debug APK was the sum of uncompressed ZIP entries, not the APK file size. It is now labeled Universal uncompressed bytes. The universal file is 43,950,197 bytes on disk.
 
 Version code 3 and version name 0.1 come from `app/build.gradle.kts`. The signing fingerprint was checked with `keytool` and matched the expected value recorded in [configuration](configuration.md).
 
@@ -37,13 +44,16 @@ Every document in this tree is drafted. Review by a second reader has not happen
 
 | Claim | Check | Result |
 |---|---|---|
-| Debug build succeeds | `./gradlew :app:assembleDebug --console=plain` | Pass, 45 seconds |
+| Debug build succeeds | `./gradlew :app:assembleDebug --console=plain` | Pass, three APKs produced |
 | Native bundle is consistent | `uv run scripts/jni.py audit` | Pass for both ABIs |
 | Kotlin style is clean | `uv run scripts/lint.py` | Pass, ktlint 1.8.0 |
 | Workflow parses as YAML | Python YAML parser run with `uv run --with pyyaml` | Three jobs, tag filter `v*` |
 | Signing keystore is intact | `keytool -list` with the password from `~/.keys/.password` | One `tele` entry, expected fingerprint |
 | Secrets stay out of APKs | ZIP entry scan and dex string scan | No sensitive files or secret strings |
+| Release build and signature | `./gradlew :app:assembleRelease`, then `apksigner verify --print-certs` | Pass, three signed APKs, expected digest |
+| Tag guard | Workflow `check-tag` shell snippet with `v0.1` and `v0.2` | Pass for 0.1, fail for 0.2 |
+| Workflow syntax | `actionlint .github/workflows/release.yml` | Pass, zero findings |
 
 ## Unknowns
 
-No device install or playback test was performed, because no TV was attached. The release workflow was not run end to end; only its local preflight steps were executed. Live Telegram API verification was not performed, and both Telegram keys are absent from `local.properties`. There are no tests to run.
+No device install or playback test was performed, because no TV was attached. The release workflow was not run end to end; the release build and signature were verified locally. Live Telegram API verification was not performed, and both Telegram keys are absent from `local.properties`. There are no tests to run.

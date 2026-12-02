@@ -110,25 +110,30 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           VERSION: ${{ needs.check-tag.outputs.version }}
+          ACTOR: ${{ github.triggering_actor }}
         run: |
           set -euo pipefail
-          APK=$(find out -name '*.apk' | head -1)
-          if [ -z "$APK" ]; then
-            echo "::error::no apk in artifacts"
+          UNIVERSAL=$(find out -name 'app-universal-release.apk' | head -1)
+          ARM64=$(find out -name 'app-arm64-v8a-release.apk' | head -1)
+          ARMV7=$(find out -name 'app-armeabi-v7a-release.apk' | head -1)
+          if [ -z "$UNIVERSAL" ] || [ -z "$ARM64" ] || [ -z "$ARMV7" ]; then
+            echo "::error::expected three APKs in artifacts"
             exit 1
           fi
-          ASSET="Tele-v$VERSION.apk"
-          cp "$APK" "$ASSET"
 
-          NOTES=$(git log --pretty=format:"- %s" --no-merges -10 || echo "- release")
-          {
-            echo "Released by @${{ github.triggering_actor }}"
-            echo
-            printf '%s\n' "$NOTES"
-          } > notes.md
+          UNIVERSAL_ASSET="Tele-v$VERSION.apk"
+          ARM64_ASSET="Tele-v$VERSION-arm64-v8a.apk"
+          ARMV7_ASSET="Tele-v$VERSION-armeabi-v7a.apk"
+          cp "$UNIVERSAL" "$UNIVERSAL_ASSET"
+          cp "$ARM64" "$ARM64_ASSET"
+          cp "$ARMV7" "$ARMV7_ASSET"
+
+          python3 scripts/release_notes.py --count 10 --actor "$ACTOR" --output notes.md
 
           gh release create "$TAG" \
             --title "$VERSION" \
             --notes-file notes.md \
             --latest \
-            "$ASSET"
+            "$UNIVERSAL_ASSET" \
+            "$ARM64_ASSET" \
+            "$ARMV7_ASSET"

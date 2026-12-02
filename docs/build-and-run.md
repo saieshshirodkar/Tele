@@ -22,7 +22,15 @@ Verified command:
 ./gradlew :app:assembleDebug --console=plain
 ```
 
-The task succeeded in 45 seconds on the last run. The APK is `app/build/outputs/apk/debug/app-debug.apk`. Measured size is 51,625,923 bytes with 38,462,644 bytes of native libraries, or 74.5 percent of the file.
+The task succeeded on the last run. A clean build took 45 seconds; an incremental run took 8 seconds with a warm cache. Three files appear in `app/build/outputs/apk/debug/`.
+
+| Variant | File | File bytes | Uncompressed bytes | Native bytes | Native share |
+|---|---|---:|---:|---:|---:|
+| arm64-v8a | `app-arm64-v8a-debug.apk` | 25,087,745 | 32,783,995 | 19,621,520 | 59.9 percent |
+| armeabi-v7a | `app-armeabi-v7a-debug.apk` | 24,288,755 | 32,003,615 | 18,841,124 | 58.9 percent |
+| Universal | `app-universal-debug.apk` | 43,950,197 | 51,625,923 | 38,462,644 | 74.5 percent |
+
+File bytes are the APK on disk. Uncompressed bytes are the sum of ZIP entry sizes after extraction. The two per-ABI files contain one native set each; the universal file contains both.
 
 ## Verification commands
 
@@ -42,20 +50,27 @@ Device step. Connect the TV first, then install the debug APK:
 
 ```bash
 adb connect <tv-ip>
-adb install -r app/build/outputs/apk/debug/app-debug.apk
+adb install -r app/build/outputs/apk/debug/app-arm64-v8a-debug.apk
 ```
 
-The install command was not run here because no device was attached. `uv run scripts/dev.py devices` lists connected devices before the install.
+Use `app-armeabi-v7a-debug.apk` on a 32-bit TV or `app-universal-debug.apk` when the ABI is unknown. The install command was not run here because no device was attached. `uv run scripts/dev.py devices` lists connected devices before the install.
 
 ## Release build
 
-CI step. The workflow builds the signed release APK on the runner:
+Verified. The signed release build succeeded in 46 seconds in this workspace. The runner uses the same task with its own JDK path:
 
 ```bash
+./gradlew :app:assembleRelease --console=plain
 ./gradlew assembleRelease -Dorg.gradle.java.home="$JAVA_HOME"
 ```
 
-This command was not run locally after the TDLib upgrade. Run it before tagging a release.
+| Variant | File | File bytes | Native bytes |
+|---|---|---:|---:|
+| arm64-v8a | `app-arm64-v8a-release.apk` | 23,883,296 | 19,621,520 |
+| armeabi-v7a | `app-armeabi-v7a-release.apk` | 23,084,322 | 18,841,124 |
+| Universal | `app-universal-release.apk` | 42,745,745 | 38,462,644 |
+
+`apksigner verify --print-certs` passed on the universal file. Its SHA-256 certificate digest is `b0117401ec1d5937323e64c37adf5790a5f21ca2aaea27450c8b03d0c19a4276`, which matches the fingerprint in [configuration](configuration.md).
 
 ## Troubleshooting
 

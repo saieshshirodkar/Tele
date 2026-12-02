@@ -27,6 +27,8 @@ Keep these private. Don't share your API Hash with anyone.
 
 Head over to the [Releases](https://github.com/saieshshirodkar/Tele/releases) page and download the latest APK file. The current stable build is `Tele-v0.1.apk`.
 
+Release builds publish three files. `Tele-vX.Y.apk` is universal and works on any supported device. `Tele-vX.Y-arm64-v8a.apk` is the smaller download for 64-bit Android TV boxes, which covers most TVs from 2016 onward. `Tele-vX.Y-armeabi-v7a.apk` is the smaller download for older 32-bit boxes. Install the universal file if you do not know the device ABI. Each release's notes name the exact files.
+
 ## Install
 
 There are two ways to install:

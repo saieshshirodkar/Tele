@@ -40,14 +40,16 @@ CI steps. `.github/workflows/release.yml` runs three jobs:
 | Job | Work |
 |---|---|
 | `check-tag` | Parses the literal version lines and requires the tag to match `versionName` |
-| `build` | Decodes the keystore secret, builds a signed APK, and uploads `Tele-<version>` |
-| `release` | Checks out with full history, renames the asset to `Tele-v<version>.apk`, creates the release with last ten commit subjects and `--latest` |
+| `build` | Decodes the keystore secret, builds three signed APKs, and uploads them as `Tele-<version>` |
+| `release` | Checks out with full history, names the three assets, generates notes, and creates the release with `--latest` |
+
+Assets are `Tele-v<version>.apk` for the universal build, `Tele-v<version>-arm64-v8a.apk`, and `Tele-v<version>-armeabi-v7a.apk`. `scripts/release_notes.py` writes the actor header, ten commit subjects, and the install guide from the version in `app/build.gradle.kts`. The release job calls that script so local and CI notes use one format.
 
 The release job uses `fetch-depth: 0`, so the notes list ten commits instead of one. The runner uses `-Dorg.gradle.java.home="$JAVA_HOME"` because the local JDK path in `gradle.properties` does not exist there.
 
 ## Verify the release
 
-CI step. Check that the GitHub release exists with the new tag, one asset named `Tele-v<version>.apk`, and notes listing the expected commits. Download the asset and confirm the version in the app matches the tag.
+CI step. Check that the GitHub release exists with the new tag and three assets with the names above. Confirm the notes contain the ten commit subjects and the "Which APK to install" section. Download the universal asset and confirm the app version matches the tag.
 
 ## Rollback
 

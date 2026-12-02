@@ -17,7 +17,7 @@ Four files are required in each ABI folder. Removing any one causes an `Unsatisf
 | `armeabi-v7a` | `libsslx.so` | 518,292 | OpenSSL SSL, renamed |
 | `armeabi-v7a` | `libc++_shared.so` | 994,772 | NDK C++ runtime |
 
-Total native content in the debug APK is 38,462,644 bytes.
+The universal debug APK carries 38,462,644 native bytes. The arm64 file carries 19,621,520 bytes and the armv7 file carries 18,841,124 bytes. The [build and run](build-and-run.md) table gives the APK file sizes and uncompressed totals for all three variants.
 
 ## Version identity
 
