@@ -12,20 +12,25 @@ Counts were taken on 2026-12-02 at commit 05f36ce against committed state. Comma
 | Generated Java bindings | 2 | `find app/src/main/java/org/drinkless/tdlib -name '*.java' \| wc -l` |
 | Native libraries | 8 | `find app/src/main/jniLibs -name '*.so' \| wc -l` |
 | Layout files | 5 | `find app/src/main/res/layout -name '*.xml' \| wc -l` |
-| Gradle modules | 3 | `grep -c '^include(' settings.gradle.kts` |
+| Gradle modules | 2 | `grep -c '^include(' settings.gradle.kts` |
 | Release workflow jobs | 3 | `rg -n '^  (check-tag\|build\|release):$' .github/workflows/release.yml` |
 | Python helpers | 6 | `find scripts -maxdepth 1 -name '*.py' \| wc -l` |
 | Man pages | 2 | `find scripts -name '*.1' \| wc -l` |
+| Documents | 11 | `find docs -name '*.md' \| wc -l` |
+| Gradle wrapper | 9.6.0 | `rg distributionUrl gradle/wrapper/gradle-wrapper.properties` |
+| AGP | 9.5.3 | `rg 'agp =' gradle/libs.versions.toml` |
+| Kotlin Gradle plugin | 2.4.20 | `rg '^kotlin =' gradle/libs.versions.toml` |
+| SDK levels | compile 37, target 36, min 23 | `rg 'compileSdk\|targetSdk\|minSdk' app/build.gradle.kts` |
 | APK variants | 3 | `find app/build/outputs/apk/debug -name '*.apk' \| wc -l` |
-| Universal file bytes | 43,950,197 | `stat -c %s app/build/outputs/apk/debug/app-universal-debug.apk` |
-| Universal uncompressed bytes | 51,625,923 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-universal-debug.apk` |
+| Universal file bytes | 44,320,146 | `stat -c %s app/build/outputs/apk/debug/app-universal-debug.apk` |
+| Universal uncompressed bytes | 52,651,562 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-universal-debug.apk` |
 | Universal native bytes | 38,462,644 | Same command, native row |
-| arm64 file bytes | 25,087,745 | `stat -c %s app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` |
+| arm64 file bytes | 25,458,040 | `stat -c %s app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` |
 | arm64 native bytes | 19,621,520 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-arm64-v8a-debug.apk` |
-| armeabi file bytes | 24,288,755 | `stat -c %s app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk` |
+| armeabi file bytes | 24,659,056 | `stat -c %s app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk` |
 | armeabi native bytes | 18,841,124 | `uv run scripts/apk.py analyze app/build/outputs/apk/debug/app-armeabi-v7a-debug.apk` |
 
-Correction: the 51,625,923-byte figure first recorded for the debug APK was the sum of uncompressed ZIP entries, not the APK file size. It is now labeled Universal uncompressed bytes. The universal file is 43,950,197 bytes on disk.
+Correction: the 51,625,923-byte figure first recorded for the debug APK was the sum of uncompressed ZIP entries, not the APK file size. It is now labeled Universal uncompressed bytes. The universal file is 44,320,146 bytes on disk.
 
 Version code 3 and version name 0.1 come from `app/build.gradle.kts`. The signing fingerprint was checked with `keytool` and matched the expected value recorded in [configuration](configuration.md).
 
@@ -36,9 +41,9 @@ Every document in this tree is drafted. Review by a second reader has not happen
 | Document | Status |
 |---|---|
 | README, overview, architecture | Drafted |
-| Build and run, configuration, native TDLib | Drafted |
-| Developer tools, release, constraints | Drafted |
-| Coverage | Drafted |
+| Leanback fork, build and run, configuration | Drafted |
+| Native TDLib, developer tools, release | Drafted |
+| Constraints, coverage | Drafted |
 
 ## Verification performed
 

@@ -12,7 +12,7 @@ These are the limits and quirks a developer will hit. Each item states the obser
 
 R8 and resource shrinking are disabled in `app/build.gradle.kts`. Enabling them requires keep rules for `org.drinkless.tdlib` and a device test, so the current APK stays large. The measured sizes are in [build and run](build-and-run.md).
 
-Ktlint is a local helper and runs through `scripts/lint.py`. CI has no lint step.
+Ktlint is a local helper and runs through `scripts/lint.py`. CI has no lint step. The vendored Leanback fork needs its own verification checklist before any swap or edit; see the [fork doc](leanback-fork.md).
 
 `local.properties` holds signing keys. Adding Telegram API keys there compiles them into `BuildConfig` and into the uploaded APK. The [configuration doc](configuration.md) lists every key and the credential precedence.
 
@@ -22,9 +22,9 @@ AGP prints an "unable to strip" message for four native libraries. Those librari
 
 ## R8 status and plan
 
-R8 is disabled in the release build. `app/build.gradle.kts` sets `isMinifyEnabled = false` and configures no resource shrinking, so the universal release file is 42,745,745 bytes.
+R8 is disabled in the release build. `app/build.gradle.kts` sets `isMinifyEnabled = false` and configures no resource shrinking, so the universal release file is 42,946,459 bytes.
 
-Android guidance is to enable code and resource optimization for the final release build. With AGP 9.0 the legacy DSL applies: set `isMinifyEnabled = true` and `isShrinkResources = true`. Android enables optimized resource shrinking automatically from AGP 9.0 when shrinking is on, and R8 full mode has been the default since AGP 8.0, so `android.enableR8.fullMode=false` must stay absent. Sources: [enable app optimization](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization) and [add keep rules](https://developer.android.com/topic/performance/app-optimization/add-keep-rules).
+Android guidance is to enable code and resource optimization for the final release build. From AGP 9.3 the preferred form is `optimization { enable = true }` in the release build type, with keep rules in `src/main/keepRules/*.keep`. The legacy `isMinifyEnabled` and `isShrinkResources` pair still works. Optimized resource shrinking is automatic from AGP 9.0, and full mode has been the default since AGP 8.0, so `android.enableR8.fullMode=false` must stay absent. Sources: [enable app optimization](https://developer.android.com/topic/performance/app-optimization/enable-app-optimization) and [add keep rules](https://developer.android.com/topic/performance/app-optimization/add-keep-rules).
 
 TDLib needs explicit rules. The default Android rule `-keepclasseswithmembernames` preserves native method names only for classes that survive shrinking. TDLib registers methods through `RegisterNatives` and constructs `TdApi` objects from JNI. A package-wide `-keep class org.drinkless.tdlib.** { *; }` with `-dontwarn org.drinkless.tdlib.**` is the safer starting point, and the `tdlib-android` AAR ships those rules in its [setup guidance](https://tdlib-android.vercel.app/setup). AGP 9.1 repackages classes by default, which makes keeping the `org.drinkless.tdlib` package important for JNI class lookups.
 

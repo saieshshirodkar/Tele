@@ -7,8 +7,8 @@ The debug build succeeded in this workspace on 2026-12-02 at commit 05f36ce. Ste
 | Item | Value | Check |
 |---|---|---|
 | JDK | 21 at `/usr/lib/jvm/java-21-openjdk` | `/usr/lib/jvm/java-21-openjdk/bin/java -version` |
-| Gradle | 9.1.0 through the wrapper | `./gradlew --version` |
-| System SDK | `/opt/android-sdk` | `echo $ANDROID_HOME` |
+| Gradle | 9.6.0 through the wrapper | `./gradlew --version` |
+| System SDK | `/opt/android-sdk`, platform 37 installed | `echo $ANDROID_HOME` |
 | Personal SDK | `~/.android-sdk`, NDK r28.2 | `ls ~/.android-sdk/ndk` |
 | Signing | `~/.keys/release.jks` and `~/.keys/.password` | `uv run scripts/dev.py keystore` |
 
@@ -22,13 +22,13 @@ Verified command:
 ./gradlew :app:assembleDebug --console=plain
 ```
 
-The task succeeded on the last run. A clean build took 45 seconds; an incremental run took 8 seconds with a warm cache. Three files appear in `app/build/outputs/apk/debug/`.
+The task succeeded on the last run. A cold build on the current toolchain took 2 minutes 26 seconds; incremental runs take seconds with a warm cache. Three files appear in `app/build/outputs/apk/debug/`.
 
 | Variant | File | File bytes | Uncompressed bytes | Native bytes | Native share |
 |---|---|---:|---:|---:|---:|
-| arm64-v8a | `app-arm64-v8a-debug.apk` | 25,087,745 | 32,783,995 | 19,621,520 | 59.9 percent |
-| armeabi-v7a | `app-armeabi-v7a-debug.apk` | 24,288,755 | 32,003,615 | 18,841,124 | 58.9 percent |
-| Universal | `app-universal-debug.apk` | 43,950,197 | 51,625,923 | 38,462,644 | 74.5 percent |
+| arm64-v8a | `app-arm64-v8a-debug.apk` | 25,458,040 | 33,809,634 | 19,621,520 | 58.0 percent |
+| armeabi-v7a | `app-armeabi-v7a-debug.apk` | 24,659,056 | 33,029,254 | 18,841,124 | 57.0 percent |
+| Universal | `app-universal-debug.apk` | 44,320,146 | 52,651,562 | 38,462,644 | 73.1 percent |
 
 File bytes are the APK on disk. Uncompressed bytes are the sum of ZIP entry sizes after extraction. The two per-ABI files contain one native set each; the universal file contains both.
 
@@ -66,9 +66,9 @@ Verified. The signed release build succeeded in 46 seconds in this workspace. Th
 
 | Variant | File | File bytes | Native bytes |
 |---|---|---:|---:|
-| arm64-v8a | `app-arm64-v8a-release.apk` | 23,883,296 | 19,621,520 |
-| armeabi-v7a | `app-armeabi-v7a-release.apk` | 23,084,322 | 18,841,124 |
-| Universal | `app-universal-release.apk` | 42,745,745 | 38,462,644 |
+| arm64-v8a | `app-arm64-v8a-release.apk` | 24,084,010 | 19,621,520 |
+| armeabi-v7a | `app-armeabi-v7a-release.apk` | 23,285,020 | 18,841,124 |
+| Universal | `app-universal-release.apk` | 42,946,459 | 38,462,644 |
 
 `apksigner verify --print-certs` passed on the universal file. Its SHA-256 certificate digest is `b0117401ec1d5937323e64c37adf5790a5f21ca2aaea27450c8b03d0c19a4276`, which matches the fingerprint in [configuration](configuration.md).
 

@@ -47,7 +47,11 @@ CI overrides `org.gradle.java.home` with `-Dorg.gradle.java.home="$JAVA_HOME"` b
 
 `app/build.gradle.kts` holds `versionCode = 3` and `versionName = "0.1"` as plain literals. The release workflow parses both with a regex and requires the pushed tag to match `versionName`. See [release](release.md) for the bump procedure.
 
-`compileSdk` is 36, `targetSdk` is 36, and `minSdk` is 23. Native ABIs are `armeabi-v7a` and `arm64-v8a`.
+`compileSdk` is 37, `targetSdk` is 36, and `minSdk` is 23. The higher compile SDK comes from Glide 5.0.10 and core 1.19.1, which require API 37 at compile time. It does not change the device floor. Native ABIs are `armeabi-v7a` and `arm64-v8a`, selected by the ABI split rule.
+
+Toolchain versions live in `gradle/libs.versions.toml`: AGP 9.5.3 and Kotlin Gradle plugin 2.4.20 declared on the root buildscript classpath. The wrapper uses Gradle 9.6.0. AGP 9.5 bundles Kotlin 2.2 by default, so the explicit KGP version keeps the compiler aligned with the 2.4 stdlib pulled by current AndroidX libraries.
+
+Non-version configuration values are resolved in this order: `local.properties`, a `-P` project property, then an environment variable. `versionCode` and `versionName` stay literal for the release workflow.
 
 ## Credentials at runtime
 

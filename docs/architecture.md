@@ -12,7 +12,7 @@
 | Core | `core/` | TDLib client singleton, auth state machine, disk cache |
 | Presentation | `presentation/` | Fragments, view models, Leanback presenters, dialogs |
 
-The Leanback UI comes from the local `leanback-1.0.0/` module. `sharedutils/` supplies helpers to that module. Three Gradle modules build in total.
+The Leanback UI comes from the local `leanback-1.0.0/` module. Two Gradle modules build in total. Verification commands and fork quirks live in the [Leanback fork doc](leanback-fork.md).
 
 ## Startup and ownership
 
