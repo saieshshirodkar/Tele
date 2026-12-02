@@ -1,0 +1,127 @@
+.TH DEV 1 "December 2026" "Tele" "User Commands"
+.SH NAME
+dev \- developer helper for the Tele Android TV client
+.SH SYNOPSIS
+.B uv run scripts/dev.py
+.I command
+.RI [ options ]
+.SH DESCRIPTION
+.B dev
+bundles the repetitive build, packaging, release and native-library checks for
+the Tele repository into a single stdlib-only Python entry point. No third-party
+Python packages are installed; uv only supplies the interpreter.
+.PP
+Run it from the repository root, or set
+.B TELE_REPO
+to point at a checkout. The script walks up from the current directory looking
+for
+.I app/build.gradle.kts
+before falling back to
+.IR /home/syndicate/Code/Tele .
+.SH COMMANDS
+.TP
+.B build \fR[\fIdebug\fR|\fIrelease\fR]\fR
+Runs
+.B ./gradlew :app:assembleDebug
+or
+.BR :app:assembleRelease ,
+then prints the newest APK path and size. Defaults to debug.
+.TP
+.B install \fR[\fIdebug\fR|\fIrelease\fR]\fR \fR[\fB--device\fI SERIAL\fR]\fR
+Runs
+.B adb install -r
+on the newest APK of that variant. Defaults to debug.
+.TP
+.B size \fR[\fIdebug\fR|\fIrelease\fR]\fR
+Reports APK composition (native, dex, resources, assets) with percentages,
+per-ABI native totals and the ten largest entries. Native libraries dominate
+this app, typically around 70-90% of the file.
+.TP
+.B native \fR[\fB--online\fR]\fR
+Verifies each ABI folder: all four required libraries present, ELF headers,
+DT_NEEDED chain from libtdjni.so to libsslx.so/libcryptox.so/libc++_shared.so,
+JNI method names, PT_LOAD alignment (16 KB on arm64-v8a, 4 KB on armeabi-v7a)
+and the TDLib version string. With
+.BR --online ,
+it compares the GIT_COMMIT_HASH in TdApi.java against TGX-Android/tdlib's
+version.txt. Exits 1 on any failure.
+.TP
+.B tdlib-check
+Alias for
+.B native --online\fR.
+.TP
+.B version
+Prints the literal versionCode and versionName and whether the release workflow
+will fire, based on versionName in HEAD versus HEAD^.
+.TP
+.B bump \fIversion\fR \fR[\fB--code\fI N\fR]\fR
+Rewrites the two literal version lines in
+.I app/build.gradle.kts
+and prints the git commands to commit. Refuses to lower versionCode or reuse the
+current versionName. Keep the literals: the CI regex only matches plain
+assignments.
+.TP
+.B keystore
+Opens
+.I ~/.keys/release.jks
+with the password from
+.IR ~/.keys/.password ,
+prints the SHA-256 fingerprint and the exact base64 command used to populate the
+CI secret. The password is never printed.
+.TP
+.B release-check
+Read-only preflight: clean working tree, version change since HEAD^, signing
+properties in
+.IR local.properties ,
+and native library integrity. Prints WARN rather than failing when the version
+did not change, since the release job deliberately skips in that case.
+.TP
+.B deps
+Lists every catalog library with a heuristic usage verdict from Kotlin imports.
+Marks unused implementation dependencies and test dependencies that were never
+wired into a module.
+.TP
+.B logcat \fR[\fB--device\fI SERIAL\fR]\fR \fR[\fB--clear\fR]\fR
+Runs filtered adb logcat for the Tele, TdLibClient and TelegramAuthManager tags
+plus AndroidRuntime errors.
+.TP
+.B devices
+Runs
+.BR "adb devices -l" .
+.TP
+.B strip-libs \fR[\fB--dry-run\fR]\fR
+Strips libsslx.so, libcryptox.so and libc++_shared.so in both ABI folders with
+llvm-strip from the NDK, printing before and after sizes. libtdjni.so is already
+stripped and is left alone.
+.SH ENVIRONMENT
+.TP
+.B TELE_REPO
+Override the repository location.
+.TP
+.B NDK
+Override the NDK root used by
+.BR strip-libs .
+Defaults to
+.IR ~/.android-sdk/ndk/28.2.13676358 .
+.SH EXAMPLES
+.TP
+.B uv run scripts/dev.py native
+Verify the current TDLib bundle before a release.
+.TP
+.B uv run scripts/dev.py bump 0.2
+Move to version 0.2 and bump versionCode by one.
+.TP
+.B uv run scripts/dev.py size release
+Inspect the composition of the signed release APK.
+.SH EXIT STATUS
+Zero on success, one on a failed check or command.
+.SH FILES
+.I app/build.gradle.kts
+.br
+.I gradle/libs.versions.toml
+.br
+.I app/src/main/jniLibs/
+.br
+.I local.properties
+.SH SEE ALSO
+README.md, AGENTS.md, .github/workflows/release.yml
