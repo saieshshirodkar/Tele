@@ -11,6 +11,11 @@ import androidx.leanback.widget.Presenter
 import com.saiesh.tele.R
 import com.saiesh.tele.domain.model.VideoChatItem
 
+private const val ITEM_MARGIN_DP = 6f
+private const val TEXT_SIZE_SP = 18f
+private const val TEXT_PADDING_HORIZONTAL = 36
+private const val TEXT_PADDING_VERTICAL = 26
+
 class VideoChatPresenter : Presenter() {
     override fun onCreateViewHolder(parent: ViewGroup): Presenter.ViewHolder {
         val context = parent.context
@@ -18,15 +23,20 @@ class VideoChatPresenter : Presenter() {
             TypedValue
                 .applyDimension(
                     TypedValue.COMPLEX_UNIT_DIP,
-                    6f,
+                    ITEM_MARGIN_DP,
                     context.resources.displayMetrics,
                 ).toInt()
         val textView =
             TextView(context).apply {
                 isFocusable = true
                 isFocusableInTouchMode = true
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-                setPadding(36, 26, 36, 26)
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SIZE_SP)
+                setPadding(
+                    TEXT_PADDING_HORIZONTAL,
+                    TEXT_PADDING_VERTICAL,
+                    TEXT_PADDING_HORIZONTAL,
+                    TEXT_PADDING_VERTICAL,
+                )
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams =
                     ViewGroup

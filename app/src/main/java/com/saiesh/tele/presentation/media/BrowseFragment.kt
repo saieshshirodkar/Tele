@@ -136,7 +136,7 @@ class BrowseFragment :
                     mediaViewModel.onItemFocused(item)
                     if (listRow?.adapter == mediaAdapter) {
                         val position = listRowViewHolder.gridView?.selectedPosition ?: 0
-                        if (position >= mediaAdapter.size() - 4) {
+                        if (position >= mediaAdapter.size() - LOAD_MORE_THRESHOLD) {
                             mediaViewModel.loadMoreIfNeeded()
                         }
                     }
@@ -311,6 +311,7 @@ class BrowseFragment :
     }
 
     companion object {
+        private const val LOAD_MORE_THRESHOLD = 4
         private const val TAG_CONTEXT_MENU = "media_context_menu"
         private const val TAG_CONFIRM_DELETE = "media_confirm_delete"
         private const val TAG_DETAILS = "media_details"

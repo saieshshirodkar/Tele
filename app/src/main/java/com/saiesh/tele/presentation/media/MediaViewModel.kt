@@ -14,6 +14,7 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
@@ -22,7 +23,7 @@ class MediaViewModel(
     private val repository: TeleRepository = TeleRepositoryImpl(),
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MediaUiState())
-    val uiState: StateFlow<MediaUiState> = _uiState
+    val uiState: StateFlow<MediaUiState> = _uiState.asStateFlow()
     private val pageSize = 30
     private var isInitialized = false
     private var loadGeneration = 0

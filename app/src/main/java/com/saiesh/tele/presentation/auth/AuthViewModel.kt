@@ -7,6 +7,7 @@ import com.saiesh.tele.core.tdlib.auth.TelegramAuthManager
 import com.saiesh.tele.domain.model.AuthUiState
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
@@ -15,7 +16,7 @@ class AuthViewModel(
 ) : AndroidViewModel(application) {
     private val authManager = TelegramAuthManager(application)
     private val _uiState = MutableStateFlow(AuthUiState(isLoading = true))
-    val uiState: StateFlow<AuthUiState> = _uiState
+    val uiState: StateFlow<AuthUiState> = _uiState.asStateFlow()
 
     init {
         viewModelScope.launch {

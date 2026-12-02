@@ -11,6 +11,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
+private const val MILLIS_PER_SECOND = 1000L
+
 class MediaDetailsDialogFragment : BaseMediaDialogFragment(R.layout.dialog_media_details) {
     interface Listener {
         fun onDetailsDismiss()
@@ -45,7 +47,7 @@ class MediaDetailsDialogFragment : BaseMediaDialogFragment(R.layout.dialog_media
             }
         val dateLabel =
             if (mediaItem.date > 0) {
-                val date = Date(mediaItem.date * 1000L)
+                val date = Date(mediaItem.date * MILLIS_PER_SECOND)
                 SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(date)
             } else {
                 "Unknown"

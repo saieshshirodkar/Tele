@@ -2,6 +2,8 @@
 
 `leanback-1.0.0/` is a vendored SmartTube fork of AndroidX Leanback. It supplies the `androidx.leanback` classes the app compiles against and the `Theme.Leanback` styles the app inherits. This document owns how to verify that fork before changing it or replacing it.
 
+A class-by-class inventory, the API contracts the app uses, local changes, and the resource breakdown live in the [fork survey](leanback-fork-survey.md).
+
 ## What it supplies
 
 The module contains 225 Java files, about 69,400 lines, and 286 resource files. `app/build.gradle.kts` depends on it with `implementation(project(":leanback-1.0.0"))`. The Maven `androidx.leanback:leanback:1.2.0` entry is absent from the version catalog.
@@ -29,7 +31,7 @@ rg -n 'com\.liskovsoft' leanback-1.0.0/src/main/java
 rg -n 'MOD:' leanback-1.0.0/src/main/java | head -30
 ```
 
-The first command returns no lines now. The second shows ten files with inline modification markers left in the fork.
+The first command returns no lines now. The second shows ten Java files and one resource file with inline modification markers left in the fork; the [survey](leanback-fork-survey.md) lists each one.
 
 ## Quirks found during verification
 

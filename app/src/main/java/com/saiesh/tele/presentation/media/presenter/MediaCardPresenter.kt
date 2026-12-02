@@ -27,6 +27,11 @@ import com.saiesh.tele.presentation.media.ImageCache
 import java.io.File
 import java.security.MessageDigest
 
+private const val CARD_MARGIN_DP = 8f
+private const val CARD_WIDTH_DP = 260f
+private const val CARD_HEIGHT_DP = 146f
+private const val CARD_CORNER_RADIUS_DP = 12f
+
 class MediaCardPresenter(
     private val onLongPress: (MediaItem) -> Unit,
 ) : Presenter() {
@@ -36,7 +41,7 @@ class MediaCardPresenter(
             TypedValue
                 .applyDimension(
                     TypedValue.COMPLEX_UNIT_DIP,
-                    8f,
+                    CARD_MARGIN_DP,
                     context.resources.displayMetrics,
                 ).toInt()
         val cardView =
@@ -47,14 +52,14 @@ class MediaCardPresenter(
                     TypedValue
                         .applyDimension(
                             TypedValue.COMPLEX_UNIT_DIP,
-                            260f,
+                            CARD_WIDTH_DP,
                             resources.displayMetrics,
                         ).toInt()
                 val heightPx =
                     TypedValue
                         .applyDimension(
                             TypedValue.COMPLEX_UNIT_DIP,
-                            146f,
+                            CARD_HEIGHT_DP,
                             resources.displayMetrics,
                         ).toInt()
                 setMainImageDimensions(widthPx, heightPx)
@@ -100,7 +105,7 @@ class MediaCardPresenter(
                         TypedValue
                             .applyDimension(
                                 TypedValue.COMPLEX_UNIT_DIP,
-                                12f,
+                                CARD_CORNER_RADIUS_DP,
                                 cardView.resources.displayMetrics,
                             ).toInt()
                     Glide

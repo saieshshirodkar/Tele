@@ -9,6 +9,8 @@ import java.io.File
 import java.io.ObjectInputStream
 import java.io.ObjectOutputStream
 
+private const val MEDIA_CACHE_TTL_MS = 7 * 24 * 60 * 60 * 1000L
+
 object TeleCache {
     private var cacheDir: File? = null
 
@@ -16,7 +18,7 @@ object TeleCache {
         cacheDir = File(context.cacheDir, "tele_cache").also { it.mkdirs() }
         cacheDir
             ?.listFiles()
-            ?.filter { it.name.startsWith("media_") && System.currentTimeMillis() - it.lastModified() > 7 * 24 * 60 * 60 * 1000L }
+            ?.filter { it.name.startsWith("media_") && System.currentTimeMillis() - it.lastModified() > MEDIA_CACHE_TTL_MS }
             ?.forEach { it.delete() }
     }
 

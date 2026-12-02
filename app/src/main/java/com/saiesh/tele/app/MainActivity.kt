@@ -17,6 +17,8 @@ import com.saiesh.tele.presentation.auth.AuthViewModel
 import com.saiesh.tele.presentation.media.BrowseFragment
 import kotlinx.coroutines.launch
 
+private const val EXIT_HINT_DELAY_MS = 2_000L
+
 class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -80,7 +82,7 @@ class MainActivity : FragmentActivity() {
                                 .makeText(this@MainActivity, "Press back again to exit", Toast.LENGTH_SHORT)
                                 .show()
                             handler.removeCallbacksAndMessages(null)
-                            handler.postDelayed({ waitingForExit = false }, 2000)
+                            handler.postDelayed({ waitingForExit = false }, EXIT_HINT_DELAY_MS)
                             return
                         }
                     }

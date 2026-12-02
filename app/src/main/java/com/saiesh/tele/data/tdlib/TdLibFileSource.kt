@@ -10,6 +10,7 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 
 private const val DOWNLOAD_TIMEOUT_SECONDS = 30L
+private const val THUMBNAIL_DOWNLOAD_PRIORITY = 32
 
 class TdLibFileSource(
     private val client: Client = TdLibClient.client,
@@ -85,7 +86,7 @@ class TdLibFileSource(
                         cleanup(null)
                     }
                 }, DOWNLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
-            client.send(TdApi.DownloadFile(fileId, 32, 0, 0, true)) { downloadResult ->
+            client.send(TdApi.DownloadFile(fileId, THUMBNAIL_DOWNLOAD_PRIORITY, 0, 0, true)) { downloadResult ->
                 when (downloadResult) {
                     is TdApi.File -> {
                         val path = downloadResult.local?.path?.takeIf { it.isNotBlank() }

@@ -2,6 +2,9 @@ package com.saiesh.tele.domain.model
 
 import java.io.Serializable
 
+private const val SECONDS_PER_MINUTE = 60
+private const val SECONDS_PER_HOUR = 60 * SECONDS_PER_MINUTE
+
 data class MediaItem(
     val chatId: Long,
     val messageId: Long,
@@ -19,8 +22,8 @@ data class MediaItem(
 ) : Serializable
 
 fun formatDuration(totalSeconds: Int): String {
-    val hours = totalSeconds / 3600
-    val minutes = (totalSeconds % 3600) / 60
-    val seconds = totalSeconds % 60
+    val hours = totalSeconds / SECONDS_PER_HOUR
+    val minutes = (totalSeconds % SECONDS_PER_HOUR) / SECONDS_PER_MINUTE
+    val seconds = totalSeconds % SECONDS_PER_MINUTE
     return String.format("%02dh%02dm%02ds", hours, minutes, seconds)
 }

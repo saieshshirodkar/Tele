@@ -23,6 +23,7 @@ A claim without a label is Measured when it came from the repository at HEAD or 
 | [Overview](overview.md) | What the app does, its boundaries, and its main flows |
 | [Architecture](architecture.md) | Layers, ownership, threading, and the rules the code follows |
 | [Leanback fork](leanback-fork.md) | Vendored UI library, verification checklist, and known quirks |
+| [Fork survey](leanback-fork-survey.md) | Class inventory, API contracts, local changes, and resources in the vendored fork |
 | [Build and run](build-and-run.md) | Commands run locally, their results, and the device steps |
 | [Configuration](configuration.md) | Every config key, its source, and its effect |
 | [Native TDLib](native-tdlib.md) | Bundled binaries, provenance, and verification |

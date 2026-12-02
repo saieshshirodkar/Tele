@@ -16,7 +16,7 @@ Counts were taken on 2026-12-02 at commit 05f36ce against committed state. Comma
 | Release workflow jobs | 3 | `rg -n '^  (check-tag\|build\|release):$' .github/workflows/release.yml` |
 | Python helpers | 6 | `find scripts -maxdepth 1 -name '*.py' \| wc -l` |
 | Man pages | 2 | `find scripts -name '*.1' \| wc -l` |
-| Documents | 11 | `find docs -name '*.md' \| wc -l` |
+| Documents | 11 at 05f36ce; 12 with the fork survey added later | `find docs -name '*.md' \| wc -l` |
 | Workflow files | 2 | `find .github/workflows -name '*.yml' \| wc -l` |
 | Gradle wrapper | 9.6.0 | `rg distributionUrl gradle/wrapper/gradle-wrapper.properties` |
 | AGP | 9.5.3 | `rg 'agp =' gradle/libs.versions.toml` |
@@ -43,6 +43,7 @@ Every document in this tree is drafted. Review by a second reader has not happen
 |---|---|
 | README, overview, architecture | Drafted |
 | Leanback fork, build and run, configuration | Drafted |
+| Fork survey | Drafted |
 | Native TDLib, developer tools, release | Drafted |
 | Constraints, coverage | Drafted |
 
