@@ -17,6 +17,7 @@ Counts were taken on 2026-12-02 at commit 05f36ce against committed state. Comma
 | Python helpers | 6 | `find scripts -maxdepth 1 -name '*.py' \| wc -l` |
 | Man pages | 2 | `find scripts -name '*.1' \| wc -l` |
 | Documents | 11 | `find docs -name '*.md' \| wc -l` |
+| Workflow files | 2 | `find .github/workflows -name '*.yml' \| wc -l` |
 | Gradle wrapper | 9.6.0 | `rg distributionUrl gradle/wrapper/gradle-wrapper.properties` |
 | AGP | 9.5.3 | `rg 'agp =' gradle/libs.versions.toml` |
 | Kotlin Gradle plugin | 2.4.20 | `rg '^kotlin =' gradle/libs.versions.toml` |

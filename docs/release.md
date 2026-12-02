@@ -1,6 +1,6 @@
 # Release
 
-A pushed tag matching `v*` is the only release trigger. Version bumps on `main` do not start a build. This document owns the release procedure and its rollback.
+A pushed tag matching `v*` is the only release trigger. A normal branch push runs `.github/workflows/build.yml`, which builds APKs and uploads them as a run artifact. It never creates a GitHub release. This document owns the release procedure and its rollback.
 
 The local preflight steps below were run in this workspace on 2026-12-02. The GitHub workflow was not run end to end here, so the CI steps are marked accordingly.
 
