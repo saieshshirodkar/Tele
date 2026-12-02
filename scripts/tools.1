@@ -1,6 +1,6 @@
 .TH TOOLS 1 "December 2026" "Tele" "User Commands"
 .SH NAME
-jni, fetch_tdlib, apk, release_notes \- Tele developer utilities
+jni, fetch_tdlib, apk, release_notes, lint \- Tele developer utilities
 .SH SYNOPSIS
 .B uv run scripts/jni.py
 .B audit\fR|\fImanifest\fR|\fIverify\fR
@@ -15,8 +15,11 @@ jni, fetch_tdlib, apk, release_notes \- Tele developer utilities
 .PP
 .B uv run scripts/release_notes.py
 .RI [ options ]
+.PP
+.B uv run scripts/lint.py
+.RI [ options ]
 .SH DESCRIPTION
-Four focused utilities that complement
+Five focused utilities that complement
 .BR dev (1).
 All are standard-library-only Python scripts run through uv; no packages are
 downloaded. Run them from the repository root or set
@@ -76,6 +79,18 @@ Generate notes in the exact format of the release workflow: optional
 "Released by @user" header followed by the last N non-merge commit subjects.
 Defaults to ten commits and the GITHUB_TRIGGERING_ACTOR environment variable.
 With no output file, prints to stdout.
+.SH LINT
+.TP
+.B uv run scripts/lint.py \fR[\fB--fix\fR]\fR \fR[\fB--all\fR]\fR \fR[\fB--update\fR]\fR \fR[\fI PATTERN\fR ...]\fR
+Local-only Kotlin lint with ktlint 1.8.0. Downloads the pinned native binary
+into
+.I ~/.cache/tele-tools
+on first use and runs it from the repository root. Defaults to
+.I app/src/main/java/**/*.kt\fR;
+.B --all
+also checks build scripts. With
+.BR --fix ,
+ktlint formats files in place. Nothing in this tool touches CI.
 .SH EXIT STATUS
 Zero on success, one on a failed check or download.
 .SH SEE ALSO
