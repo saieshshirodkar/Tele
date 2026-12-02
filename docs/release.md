@@ -31,7 +31,7 @@ git push origin main
 git push origin v0.2
 ```
 
-The tag name must equal `v` plus `versionName`. Do not reuse an existing tag name. Pushing a corrected tag requires deleting the old remote tag first, which can leave a release pointing at a removed ref.
+The tag name must equal `v` plus `versionName`. `check-tag` parses the literal version lines and fails the run when, for example, `v0.2` is pushed while `versionName` is still `0.1`, so no build or release is published. Do not reuse an existing tag name. Pushing a corrected tag requires deleting the old remote tag first, which can leave a release pointing at a removed ref.
 
 ## Workflow jobs
 
