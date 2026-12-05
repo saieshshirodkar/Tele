@@ -26,9 +26,6 @@ class AuthViewModel(
                         step = state.step,
                         apiId = state.apiId,
                         apiHash = state.apiHash,
-                        phone = state.phone,
-                        code = state.code,
-                        password = state.password,
                         message = state.message,
                         isLoading = state.isLoading,
                     )
