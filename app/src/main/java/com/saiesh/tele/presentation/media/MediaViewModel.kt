@@ -141,6 +141,7 @@ class MediaViewModel(
         _uiState.update {
             it.copy(
                 isLoading = true,
+                isLoadingMore = false,
                 error = null,
                 selectedChatTitle = SAVED_MESSAGES_TITLE,
                 selectedChatId = null,
@@ -168,11 +169,8 @@ class MediaViewModel(
         }
     }
 
-    fun loadIfNeeded() {
-        if (_uiState.value.isLoading) return
-        if (_uiState.value.items.isEmpty()) {
-            refresh()
-        }
+    fun consumeError() {
+        _uiState.update { it.copy(error = null, sidebarError = null) }
     }
 
     fun load() {
@@ -201,6 +199,7 @@ class MediaViewModel(
         _uiState.update {
             it.copy(
                 isLoading = true,
+                isLoadingMore = false,
                 error = null,
                 selectedChatTitle = title,
                 selectedChatId = chatId,
@@ -237,18 +236,19 @@ class MediaViewModel(
             _uiState.update { it.copy(hasMore = false, isLoadingMore = false) }
             return
         }
+        val generation = loadGeneration
         _uiState.update { it.copy(isLoadingMore = true) }
         if (state.isSavedMessagesSelected) {
             repository.loadLatestMediaPaged(pageSize, nextFromMessageId) { items, nextFromId, error ->
                 val current = _uiState.value
-                if (!current.isLoadingMore) return@loadLatestMediaPaged
+                if (generation != loadGeneration || !current.isLoadingMore) return@loadLatestMediaPaged
                 handleLoadMore(items, nextFromId, error)
             }
         } else {
             val chatId = state.selectedChatId ?: return
             repository.loadChatMediaPaged(chatId, pageSize, nextFromMessageId) { items, nextFromId, error ->
                 val current = _uiState.value
-                if (!current.isLoadingMore) return@loadChatMediaPaged
+                if (generation != loadGeneration || !current.isLoadingMore) return@loadChatMediaPaged
                 handleLoadMore(items, nextFromId, error)
             }
         }
@@ -285,15 +285,6 @@ class MediaViewModel(
                     }
                 }
             }
-    }
-
-    fun loadVideoChatsIfNeeded() {
-        if (_uiState.value.isSidebarLoading) return
-        loadVideoChats()
-    }
-
-    fun refreshVideoChats() {
-        loadVideoChats()
     }
 
     private fun updateSidebarSelection() {

@@ -37,8 +37,7 @@ import kotlinx.coroutines.launch
 class BrowseFragment :
     BrowseSupportFragment(),
     MediaContextMenuDialogFragment.Listener,
-    ConfirmDeleteDialogFragment.Listener,
-    MediaDetailsDialogFragment.Listener {
+    ConfirmDeleteDialogFragment.Listener {
     private val mediaViewModel: MediaViewModel by activityViewModels()
 
     private val rowsAdapter = ArrayObjectAdapter(ListRowPresenter())
@@ -55,7 +54,6 @@ class BrowseFragment :
     private var pendingFocusFirstItem = false
     private var lastChatKey: Long? = null
     private var lastFocusVersion = 0
-    private var lastContextItem: MediaItem? = null
     private val mediaDiff =
         object : DiffCallback<MediaItem>() {
             override fun areItemsTheSame(
@@ -162,12 +160,16 @@ class BrowseFragment :
                         title = boldTitle
                         updateMediaItems(state.items, state.focusVersion)
                         updateChatItems(state.videoChats)
+                        var hadError = false
                         if (state.error != null) {
                             Toast.makeText(requireContext(), state.error, Toast.LENGTH_LONG).show()
+                            hadError = true
                         }
                         if (state.sidebarError != null) {
                             Toast.makeText(requireContext(), state.sidebarError, Toast.LENGTH_LONG).show()
+                            hadError = true
                         }
+                        if (hadError) mediaViewModel.consumeError()
                     }
                 }
             }
@@ -266,7 +268,6 @@ class BrowseFragment :
 
     private fun showContextMenu(item: MediaItem) {
         if (childFragmentManager.findFragmentByTag(TAG_CONTEXT_MENU) != null) return
-        lastContextItem = item
         MediaContextMenuDialogFragment
             .newInstance(item)
             .show(childFragmentManager, TAG_CONTEXT_MENU)
@@ -292,22 +293,12 @@ class BrowseFragment :
 
     override fun onConfirmDelete(item: MediaItem) {
         mediaViewModel.deleteMediaItem(item) { error ->
-            if (!isAdded) return@deleteMediaItem
+            if (error != null || !isAdded) return@deleteMediaItem
             requireActivity().runOnUiThread {
                 if (!isAdded) return@runOnUiThread
-                if (error != null) {
-                    Toast.makeText(requireContext(), error, Toast.LENGTH_LONG).show()
-                } else {
-                    Toast.makeText(requireContext(), "Deleted", Toast.LENGTH_SHORT).show()
-                }
+                Toast.makeText(requireContext(), "Deleted", Toast.LENGTH_SHORT).show()
             }
         }
-    }
-
-    override fun onDetailsDismiss() {
-    }
-
-    override fun onDeleteDismiss() {
     }
 
     companion object {
