@@ -4,7 +4,7 @@ Tele is an Android TV client in `app/` that browses Telegram media through TDLib
 
 ## What the app does
 
-A user enters their own Telegram API credentials, signs in, and chooses Saved Messages or another chat. The app shows a grid of video items from that chat. Selecting an item forwards the message to `@StreamVaultProBot`, reads a playback URL from the reply, and opens MPVTube with that URL.
+A user enters their own Telegram API credentials, signs in, and chooses Saved Messages or another chat. The app shows a grid of video items from that chat. Selecting an item forwards the message to `@reaperfiletolinkbot`, reads a playback URL from the reply, and opens MPVTube with that URL.
 
 Selection and display live in Tele, which also hands the playback URL to the player. TDLib handles login, chat storage, and media files, while MPVTube plays the video. That split explains why the app carries native Telegram libraries without decoding or playback code.
 

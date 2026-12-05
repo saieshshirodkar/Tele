@@ -1,6 +1,6 @@
 # Tele
 
-Tele is an Android TV app that lets you browse and play videos, photos, and other media from your Telegram chats right on your TV. It works with your Telegram Saved Messages and any other chats you have.
+Tele is an Android TV app that lets you browse and play videos and other media from your Telegram chats right on your TV. It works with your Telegram Saved Messages and any other chats you have.
 
 > **Active development.** Work is in progress and new builds aren't tested on real hardware yet. **[v0.1](https://github.com/saieshshirodkar/Tele/releases/tag/v0.1) is the last known-stable release, use that.** No 1.x builds are published.
 
@@ -59,7 +59,7 @@ The first time you open Tele, you'll need to do a quick setup:
 
 4. **MPV** - Download and setup MPV as it's the player used in the app
 
-5. **StreamVaultProBot** - Forward a file to `@StreamVaultProBot` in Telegram once, so the app can resolve playback links
+5. **reaperfiletolinkbot** - Forward a file to `@reaperfiletolinkbot` in Telegram once, so the app can resolve playback links
 
 6. **Done** - You're in! Browse your chats and play media.
 
@@ -68,7 +68,7 @@ The app saves your API keys locally in plain SharedPreferences so you only need 
 ## Things to know
 
 - This app uses **your own** Telegram API credentials, not shared ones
-- Picture messages are not fully supported yet (working on it)
+- Picture messages are not supported
 - Videos, documents, and other files work great
 - Contact me at https://t.me/Syndicate_74 for questions or suggestions
 - Want to explore the code? Check it out at https://repogrep.com/saieshshirodkar/Tele
@@ -91,15 +91,11 @@ Want to modify the app or build from source?
    cd Tele
    ```
 
-2. Create a file called `local.properties` and add your API keys:
+2. Build and install to your TV, then enter your API ID and Hash in the app on first launch:
    ```
-   TELEGRAM_API_ID=your_api_id_here
-   TELEGRAM_API_HASH=your_api_hash_here
+   ./gradlew installRelease
    ```
 
-3. Build and install to your TV:
-   ```
-   ./gradlew installDebug
-   ```
+   Release builds need signing keys in `local.properties`; see `docs/configuration.md`.
 
 That's it. Happy watching!
