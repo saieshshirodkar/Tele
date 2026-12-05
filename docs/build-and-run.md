@@ -12,7 +12,7 @@ The debug build succeeded in this workspace on 2026-12-02 at commit 05f36ce. Ste
 | Personal SDK | `~/.android-sdk`, NDK r28.2 | `ls ~/.android-sdk/ndk` |
 | Signing | `~/.keys/release.jks` and `~/.keys/.password` | `uv run scripts/dev.py keystore` |
 
-The system JDK is 26. Gradle uses 21 through `org.gradle.java.home` in `gradle.properties`. A build on 26 fails during AGP 9's `jlink` step.
+The system JDK is 27. Gradle uses 21 through `org.gradle.java.home` in `gradle.properties`. Builds were verified on both 21 and 27 with AGP 9.5.3; the old JDK 26 `jlink` failure was fixed in AGP 9.2.
 
 ## Debug build
 
@@ -76,14 +76,14 @@ Verified. The signed release build succeeded in 46 seconds in this workspace. Th
 
 `.github/workflows/build.yml` runs on every branch push. Tag pushes belong to the release workflow and do not trigger this one.
 
-The build job checks out the repo, installs JDK 21, assembles the debug APKs, then tries to decode `RELEASE_KEYSTORE_BASE64`. When that secret exists, it also assembles the signed release APKs. When the secret is missing, it logs a notice and skips that step. All APKs are uploaded as a run artifact named `Tele-ci-<sha>` with seven-day retention. The step summary states what was built and that no GitHub release was created.
+The build job checks out the repo, installs JDK 21, runs the JVM and Python unit tests, assembles the debug APKs, then tries to decode `RELEASE_KEYSTORE_BASE64`. When that secret exists, it also assembles the signed release APKs. When the secret is missing, it logs a notice and skips that step. All APKs are uploaded as a run artifact named `Tele-ci-<sha>` with seven-day retention. The step summary states what was built and that no GitHub release was created.
 
 There is no `gh release` command in this workflow. A normal push cannot publish anything.
 
 ## Troubleshooting
 
-Symptom: the build fails with a `jlink` error. Cause: Gradle is using JDK 26. Fix: set `org.gradle.java.home` to the JDK 21 path or pass `-Dorg.gradle.java.home="$JAVA_HOME"` on the command line.
+Symptom: the build fails with a `jlink` error. Cause: Gradle is using a JDK older than the plugin supports, or an AGP version before 9.2 on JDK 26. Fix: set `org.gradle.java.home` to the JDK 21 path or pass `-Dorg.gradle.java.home="$JAVA_HOME"` on the command line.
 
-Symptom: manifest merger reports that namespace `androidx.vectordrawable` is used in multiple libraries. Cause: Glide 4.11 pulled version 1.0.0 of both vectordrawable artifacts. Fix: Glide is pinned to 4.16.0, which uses version 1.1.0. Do not restore the old Glide version.
+Symptom: manifest merger reports that namespace `androidx.vectordrawable` is used in multiple libraries. Cause: older Glide versions pulled conflicting vectordrawable artifacts. Fix: Glide is pinned to 5.0.10. Do not downgrade it.
 
 Symptom: AGP reports that it cannot strip four native libraries. Cause: the bundled OpenSSL and libc++ libraries are already stripped with `llvm-strip --strip-unneeded`. Fix: none needed. The message is expected.
