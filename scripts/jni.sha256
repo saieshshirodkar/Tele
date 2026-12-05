@@ -1,0 +1,8 @@
+621293c67b65662d20851b9e07ac7c7137aa4a56479196a63216ad9edcc89a45  app/src/main/jniLibs/arm64-v8a/libtdjni.so
+f69644ef73a3ebaba4fc1514a238049112046a827f5cc7d37dce89976aa2d22d  app/src/main/jniLibs/arm64-v8a/libsslx.so
+a04153366d8d4e879069f7b8900d44c8c2d3e8130fdbab27d3ce171eac5c1575  app/src/main/jniLibs/arm64-v8a/libcryptox.so
+b5d97c38a728afe28d341cda3369f512d35eaf9c680c1b0563cd6a63e395230f  app/src/main/jniLibs/arm64-v8a/libc++_shared.so
+df0a842f455b2fc611978e516c9fa692e297d18282d2fdae652eb1083959c51c  app/src/main/jniLibs/armeabi-v7a/libtdjni.so
+383db0d410395ef787400b33c51233a656e5d1f11d28c857a2b70b98f14cb5d6  app/src/main/jniLibs/armeabi-v7a/libsslx.so
+242fb0273b4c0655b69c8288692adf0f30988a3453700b4af264530f963edd73  app/src/main/jniLibs/armeabi-v7a/libcryptox.so
+38331a1efcb446eb1a0db440a8db8f41fa4fb698d15c061ab8c491426531c2c0  app/src/main/jniLibs/armeabi-v7a/libc++_shared.so

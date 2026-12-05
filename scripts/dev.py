@@ -270,7 +270,7 @@ def cmd_bump(args: argparse.Namespace) -> None:
     text = re.sub(r"(?m)^(\s*versionCode\s*=\s*)\d+", rf"\g<1>{new_code}", text, count=1)
     text = re.sub(
         r'(?m)^(\s*versionName\s*=\s*")[^"]+(")',
-        rf"\g<1>{args.version}\g<2>",
+        lambda m: m.group(1) + args.version + m.group(2),
         text,
         count=1,
     )
@@ -314,7 +314,7 @@ def cmd_release_check(args: argparse.Namespace) -> None:
     code, name = version_info(root)
     old = previous_version(root)
     if old == name:
-        print(f"WARN  versionName {name} unchanged; release job will skip")
+        print(f"WARN  versionName {name} unchanged; a pushed tag v{name} would still match check-tag")
     else:
         print(f"PASS  versionName {old} -> {name} (code {code})")
 
