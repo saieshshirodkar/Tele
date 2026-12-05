@@ -8,14 +8,14 @@ import java.util.concurrent.ConcurrentHashMap
 class TdLibMessageSource(
     private val client: Client = TdLibClient.client,
 ) {
-    private val pendingFastLinks = ConcurrentHashMap<Long, Boolean>()
+    private val pendingFastLinks = ConcurrentHashMap<Pair<Long, Long>, Boolean>()
 
     fun deleteMessages(
         chatId: Long,
         messageIds: LongArray,
         onResult: (String?) -> Unit,
     ) {
-        client.send(TdApi.DeleteMessages(chatId, messageIds, true)) { result ->
+        client.send(TdApi.DeleteMessages(chatId, messageIds, false)) { result ->
             when (result) {
                 is TdApi.Ok -> onResult(null)
                 is TdApi.Error -> onResult(result.message)
@@ -32,7 +32,8 @@ class TdLibMessageSource(
         timeoutSeconds: Long,
         onResult: (String?, String?) -> Unit,
     ) {
-        if (pendingFastLinks.putIfAbsent(messageId, true) != null) {
+        val key = chatId to messageId
+        if (pendingFastLinks.putIfAbsent(key, true) != null) {
             onResult(null, "Already requesting link for this item")
             return
         }
@@ -40,7 +41,7 @@ class TdLibMessageSource(
         client.send(TdApi.SearchPublicChat(botUsername)) { chatResult ->
             val botChat = chatResult as? TdApi.Chat
             if (botChat == null) {
-                pendingFastLinks.remove(messageId)
+                pendingFastLinks.remove(key)
                 val error = (chatResult as? TdApi.Error)?.message ?: "Bot chat not found"
                 onResult(null, error)
                 return@send
@@ -59,7 +60,7 @@ class TdLibMessageSource(
             client.send(forwardRequest) { forwardResult ->
                 val forwarded = (forwardResult as? TdApi.Messages)?.messages?.firstOrNull()
                 if (forwarded == null) {
-                    pendingFastLinks.remove(messageId)
+                    pendingFastLinks.remove(key)
                     val error = (forwardResult as? TdApi.Error)?.message ?: "Failed to forward"
                     onResult(null, error)
                     return@send
@@ -68,16 +69,8 @@ class TdLibMessageSource(
                 val completed =
                     java.util.concurrent.atomic
                         .AtomicBoolean(false)
+                var timeoutFuture: java.util.concurrent.ScheduledFuture<*>? = null
                 lateinit var updateHandler: (TdApi.Object?) -> Unit
-
-                val timeoutFuture =
-                    handlerScheduler.schedule({
-                        if (completed.compareAndSet(false, true)) {
-                            pendingFastLinks.remove(messageId)
-                            TdLibClient.removeUpdateHandler(updateHandler)
-                            onResult(null, "Bot did not respond in time")
-                        }
-                    }, timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
 
                 updateHandler = updateHandler@{ update ->
                     if (completed.get()) return@updateHandler
@@ -88,13 +81,21 @@ class TdLibMessageSource(
                     if (replyTo?.messageId != forwarded.id) return@updateHandler
                     val link = extractFastLink(text) ?: return@updateHandler
                     if (completed.compareAndSet(false, true)) {
-                        pendingFastLinks.remove(messageId)
-                        timeoutFuture.cancel(false)
+                        pendingFastLinks.remove(key)
+                        timeoutFuture?.cancel(false)
                         TdLibClient.removeUpdateHandler(updateHandler)
                         onResult(link, null)
                     }
                 }
 
+                timeoutFuture =
+                    handlerScheduler.schedule({
+                        if (completed.compareAndSet(false, true)) {
+                            pendingFastLinks.remove(key)
+                            TdLibClient.removeUpdateHandler(updateHandler)
+                            onResult(null, "Bot did not respond in time")
+                        }
+                    }, timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
                 TdLibClient.addUpdateHandler(updateHandler)
             }
         }
