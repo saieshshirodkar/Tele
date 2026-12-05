@@ -7,7 +7,7 @@ The debug build succeeded in this workspace on 2026-12-02 at commit 05f36ce. Ste
 | Item | Value | Check |
 |---|---|---|
 | JDK | 21 at `/usr/lib/jvm/java-21-openjdk` | `/usr/lib/jvm/java-21-openjdk/bin/java -version` |
-| Gradle | 9.6.0 through the wrapper | `./gradlew --version` |
+| Gradle | 9.9.3 through the wrapper | `./gradlew --version` |
 | System SDK | `/opt/android-sdk`, platform 37 installed | `echo $ANDROID_HOME` |
 | Personal SDK | `~/.android-sdk`, NDK r28.2 | `ls ~/.android-sdk/ndk` |
 | Signing | `~/.keys/release.jks` and `~/.keys/.password` | `uv run scripts/dev.py keystore` |

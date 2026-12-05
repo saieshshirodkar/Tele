@@ -18,9 +18,9 @@ Counts were taken on 2026-12-02 at commit 05f36ce against committed state. Comma
 | Man pages | 2 | `find scripts -name '*.1' \| wc -l` |
 | Documents | 11 at 05f36ce; 12 with the fork survey added later | `find docs -name '*.md' \| wc -l` |
 | Workflow files | 2 | `find .github/workflows -name '*.yml' \| wc -l` |
-| Gradle wrapper | 9.6.0 | `rg distributionUrl gradle/wrapper/gradle-wrapper.properties` |
+| Gradle wrapper | 9.9.3 | `rg distributionUrl gradle/wrapper/gradle-wrapper.properties` |
 | AGP | 9.5.3 | `rg 'agp =' gradle/libs.versions.toml` |
-| Kotlin Gradle plugin | 2.4.20 | `rg '^kotlin =' gradle/libs.versions.toml` |
+| Kotlin Gradle plugin | 2.5.0 | `rg '^kotlin =' gradle/libs.versions.toml` |
 | SDK levels | compile 37, target 36, min 23 | `rg 'compileSdk\|targetSdk\|minSdk' app/build.gradle.kts` |
 | APK variants | 3 | `find app/build/outputs/apk/debug -name '*.apk' \| wc -l` |
 | Universal file bytes | 44,320,146 | `stat -c %s app/build/outputs/apk/debug/app-universal-debug.apk` |
