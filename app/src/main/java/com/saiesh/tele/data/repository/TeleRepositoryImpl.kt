@@ -274,20 +274,6 @@ class TeleRepositoryImpl(
         }
     }
 
-    override fun getMessage(
-        chatId: Long,
-        messageId: Long,
-        onResult: (MediaItem?, String?) -> Unit,
-    ) {
-        mediaSource.getMessage(chatId, messageId) { message, error ->
-            if (message != null) {
-                onResult(MediaMapper.mapMessage(message), null)
-            } else {
-                onResult(null, error)
-            }
-        }
-    }
-
     override fun deleteMessage(
         chatId: Long,
         messageId: Long,

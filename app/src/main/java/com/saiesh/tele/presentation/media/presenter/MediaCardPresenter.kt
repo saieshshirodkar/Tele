@@ -99,7 +99,7 @@ class MediaCardPresenter(
         when {
             !media.thumbnailPath.isNullOrBlank() -> {
                 imageView?.let { target ->
-                    val miniBitmap = getOrDecodeMiniThumbnail(media.messageId, media.miniThumbnailBytes)
+                    val miniBitmap = getOrDecodeMiniThumbnail(media.chatId, media.messageId, media.miniThumbnailBytes)
 
                     val cornerPx =
                         TypedValue
@@ -113,7 +113,7 @@ class MediaCardPresenter(
                         .load(File(media.thumbnailPath))
                         .format(DecodeFormat.PREFER_ARGB_8888)
                         .transform(CenterCrop(), TopRoundedCorners(cornerPx))
-                        .signature(ObjectKey(media.messageId.toString()))
+                        .signature(ObjectKey("${media.chatId}:${media.messageId}"))
                         .diskCacheStrategy(com.bumptech.glide.load.engine.DiskCacheStrategy.DATA)
                         .let { request ->
                             if (miniBitmap != null) {
@@ -126,7 +126,7 @@ class MediaCardPresenter(
             }
 
             media.miniThumbnailBytes != null -> {
-                val bitmap = getOrDecodeMiniThumbnail(media.messageId, media.miniThumbnailBytes)
+                val bitmap = getOrDecodeMiniThumbnail(media.chatId, media.messageId, media.miniThumbnailBytes)
                 if (bitmap != null) {
                     imageView?.setImageBitmap(bitmap)
                 } else {
@@ -141,14 +141,16 @@ class MediaCardPresenter(
     }
 
     private fun getOrDecodeMiniThumbnail(
+        chatId: Long,
         messageId: Long,
         bytes: ByteArray?,
     ): Bitmap? {
         if (bytes == null) return null
-        return ImageCache.getMini(messageId)
+        val key = chatId to messageId
+        return ImageCache.getMini(key)
             ?: BitmapFactory
                 .decodeByteArray(bytes, 0, bytes.size)
-                ?.also { decoded -> ImageCache.putMini(messageId, decoded) }
+                ?.also { decoded -> ImageCache.putMini(key, decoded) }
     }
 
     override fun onUnbindViewHolder(viewHolder: Presenter.ViewHolder) {

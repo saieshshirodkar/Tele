@@ -9,5 +9,4 @@ data class VideoChatItem(
     val title: String,
     val isSavedMessages: Boolean,
     val isSelected: Boolean = false,
-    val order: Long = 0L,
 ) : Serializable

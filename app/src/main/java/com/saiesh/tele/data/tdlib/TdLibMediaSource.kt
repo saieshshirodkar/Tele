@@ -67,18 +67,4 @@ class TdLibMediaSource(
             }
         }
     }
-
-    fun getMessage(
-        chatId: Long,
-        messageId: Long,
-        onResult: (TdApi.Message?, String?) -> Unit,
-    ) {
-        client.send(TdApi.GetMessage(chatId, messageId)) { result ->
-            when (result) {
-                is TdApi.Message -> onResult(result, null)
-                is TdApi.Error -> onResult(null, result.message)
-                else -> onResult(null, "Failed to load message")
-            }
-        }
-    }
 }

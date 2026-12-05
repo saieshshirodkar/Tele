@@ -81,30 +81,6 @@ object TeleCache {
         }
     }
 
-    fun saveChatOrder(
-        chatId: Long,
-        order: Long,
-    ) {
-        val dir = cacheDir ?: return
-        val orders = loadAllChatOrders().toMutableMap()
-        orders[chatId] = order
-        File(dir, "chat_orders.dat").writeBytes(serialize(orders))
-    }
-
-    fun loadChatOrder(chatId: Long): Long? = loadAllChatOrders()[chatId]
-
-    @Suppress("UNCHECKED_CAST")
-    private fun loadAllChatOrders(): Map<Long, Long> {
-        val dir = cacheDir ?: return emptyMap()
-        val file = File(dir, "chat_orders.dat")
-        if (!file.exists()) return emptyMap()
-        return try {
-            deserialize<Map<Long, Long>>(file.readBytes())
-        } catch (_: Exception) {
-            emptyMap()
-        }
-    }
-
     fun saveSavedMessagesChatId(chatId: Long) {
         val dir = cacheDir ?: return
         File(dir, "saved_chat_id.dat").writeBytes(serialize(chatId))

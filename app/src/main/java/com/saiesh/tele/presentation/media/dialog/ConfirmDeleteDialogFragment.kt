@@ -9,15 +9,13 @@ import com.saiesh.tele.domain.model.MediaItem
 class ConfirmDeleteDialogFragment : BaseMediaDialogFragment(R.layout.dialog_confirm_delete) {
     interface Listener {
         fun onConfirmDelete(item: MediaItem)
-
-        fun onDeleteDismiss()
     }
 
     override fun onViewCreated(
         view: View,
         savedInstanceState: Bundle?,
     ) {
-        view.findViewById<View>(R.id.confirm_overlay).setOnClickListener { dismissAndNotify() }
+        view.findViewById<View>(R.id.confirm_overlay).setOnClickListener { dismiss() }
         view.findViewById<TextView>(R.id.confirm_title).text = getString(R.string.context_delete_title)
         view.findViewById<TextView>(R.id.confirm_message).text =
             getString(R.string.context_delete_message, mediaItem.title)
@@ -29,14 +27,9 @@ class ConfirmDeleteDialogFragment : BaseMediaDialogFragment(R.layout.dialog_conf
             (parentFragment as? Listener)?.onConfirmDelete(mediaItem)
             dismiss()
         }
-        cancel.setOnClickListener { dismissAndNotify() }
+        cancel.setOnClickListener { dismiss() }
 
         cancel.requestFocus()
-    }
-
-    private fun dismissAndNotify() {
-        dismiss()
-        (parentFragment as? Listener)?.onDeleteDismiss()
     }
 
     companion object {

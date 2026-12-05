@@ -36,7 +36,7 @@ The leanback fork declares no consumer rules, and `app/proguard-rules.pro` is st
 
 ## Behavior quirks
 
-Saved Messages is pinned to the first sidebar row even when it has no videos. The mapper can produce photo items, while the grid filters them to video types. That matches the partial photo support described in the project README.
+Saved Messages is pinned to the first sidebar row even when it has no videos. The mapper skips photo messages, so only video, video note, video document, and animation items reach the grid.
 
 TDLib result handlers run off the main thread. State changes go through `MutableStateFlow` and the UI collects them with `repeatOnLifecycle`. Toast messages created in callbacks are marshalled to the UI thread before display.
 

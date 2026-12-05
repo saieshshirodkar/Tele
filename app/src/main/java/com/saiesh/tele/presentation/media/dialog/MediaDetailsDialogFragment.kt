@@ -14,22 +14,13 @@ import java.util.Locale
 private const val MILLIS_PER_SECOND = 1000L
 
 class MediaDetailsDialogFragment : BaseMediaDialogFragment(R.layout.dialog_media_details) {
-    interface Listener {
-        fun onDetailsDismiss()
-    }
-
     override fun onViewCreated(
         view: View,
         savedInstanceState: Bundle?,
     ) {
-        view.findViewById<View>(R.id.details_overlay).setOnClickListener { dismissAndNotify() }
+        view.findViewById<View>(R.id.details_overlay).setOnClickListener { dismiss() }
         view.findViewById<TextView>(R.id.details_title).text = mediaItem.title
         view.findViewById<TextView>(R.id.details_body).text = buildDetailsText()
-    }
-
-    private fun dismissAndNotify() {
-        dismiss()
-        (parentFragment as? Listener)?.onDetailsDismiss()
     }
 
     private fun buildDetailsText(): String {

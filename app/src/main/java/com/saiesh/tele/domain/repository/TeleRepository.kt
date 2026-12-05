@@ -25,12 +25,6 @@ interface TeleRepository {
         onResult: (List<MediaItem>, Long, String?) -> Unit,
     )
 
-    fun getMessage(
-        chatId: Long,
-        messageId: Long,
-        onResult: (MediaItem?, String?) -> Unit,
-    )
-
     fun deleteMessage(
         chatId: Long,
         messageId: Long,

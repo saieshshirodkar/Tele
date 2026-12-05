@@ -4,7 +4,7 @@ data class MediaUiState(
     val items: List<MediaItem> = emptyList(),
     val isLoading: Boolean = false,
     val error: String? = null,
-    val selectedChatTitle: String = "Saved Messages",
+    val selectedChatTitle: String = SAVED_MESSAGES_TITLE,
     val selectedChatId: Long? = null,
     val isSavedMessagesSelected: Boolean = true,
     val isLoadingMore: Boolean = false,
