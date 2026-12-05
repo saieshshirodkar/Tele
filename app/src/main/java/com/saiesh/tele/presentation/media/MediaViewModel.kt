@@ -11,10 +11,13 @@ import com.saiesh.tele.domain.model.MediaUiState
 import com.saiesh.tele.domain.model.SAVED_MESSAGES_TITLE
 import com.saiesh.tele.domain.repository.TeleRepository
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
@@ -24,6 +27,8 @@ class MediaViewModel(
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MediaUiState())
     val uiState: StateFlow<MediaUiState> = _uiState.asStateFlow()
+    private val _events = Channel<String>(Channel.BUFFERED)
+    val events: Flow<String> = _events.receiveAsFlow()
     private val pageSize = 30
     private var isInitialized = false
     private var loadGeneration = 0
@@ -137,12 +142,15 @@ class MediaViewModel(
         super.onCleared()
     }
 
+    private fun sendError(message: String) {
+        viewModelScope.launch { _events.send(message) }
+    }
+
     fun refresh() {
         _uiState.update {
             it.copy(
                 isLoading = true,
                 isLoadingMore = false,
-                error = null,
                 selectedChatTitle = SAVED_MESSAGES_TITLE,
                 selectedChatId = null,
                 isSavedMessagesSelected = true,
@@ -157,20 +165,16 @@ class MediaViewModel(
                 current.copy(
                     items = items,
                     isLoading = false,
-                    error = error,
                     hasMore = nextFromMessageId != 0L,
                     nextFromMessageId = nextFromMessageId,
                 )
             }
+            error?.let(::sendError)
             if (error == null) {
                 TeleCache.saveMediaItems(items, "saved")
             }
             fetchThumbnails(items)
         }
-    }
-
-    fun consumeError() {
-        _uiState.update { it.copy(error = null, sidebarError = null) }
     }
 
     fun load() {
@@ -200,7 +204,6 @@ class MediaViewModel(
             it.copy(
                 isLoading = true,
                 isLoadingMore = false,
-                error = null,
                 selectedChatTitle = title,
                 selectedChatId = chatId,
                 isSavedMessagesSelected = false,
@@ -216,11 +219,11 @@ class MediaViewModel(
                 current.copy(
                     items = items,
                     isLoading = false,
-                    error = error,
                     hasMore = nextFromMessageId != 0L,
                     nextFromMessageId = nextFromMessageId,
                 )
             }
+            error?.let(::sendError)
             if (error == null) {
                 TeleCache.saveMediaItems(items, chatKey)
             }
@@ -264,11 +267,11 @@ class MediaViewModel(
             current.copy(
                 items = merged,
                 isLoadingMore = false,
-                error = error,
                 hasMore = nextFromMessageId != 0L,
                 nextFromMessageId = nextFromMessageId,
             )
         }
+        error?.let(::sendError)
         if (items.isNotEmpty()) {
             fetchThumbnails(items)
         }
@@ -308,7 +311,7 @@ class MediaViewModel(
                     val isSelected = if (selectedId != null) chat.chatId == selectedId else chat.isSavedMessages
                     chat.copy(isSelected = isSelected)
                 }
-            current.copy(videoChats = updated, isSidebarLoading = true, sidebarError = null)
+            current.copy(videoChats = updated, isSidebarLoading = true)
         }
         repository.loadChatsWithVideos(15, selectedId) { chats, error ->
             if (generation != sidebarGeneration) return@loadChatsWithVideos
@@ -316,9 +319,9 @@ class MediaViewModel(
                 current.copy(
                     videoChats = chats,
                     isSidebarLoading = false,
-                    sidebarError = error,
                 )
             }
+            error?.let(::sendError)
             if (error == null) {
                 TeleCache.saveVideoChats(chats)
             }
@@ -336,10 +339,9 @@ class MediaViewModel(
         item: MediaItem,
         onResult: (String?) -> Unit,
     ) {
-        _uiState.update { it.copy(error = null) }
         repository.deleteMessage(item.chatId, item.messageId) { error ->
             if (error != null) {
-                _uiState.update { current -> current.copy(error = error) }
+                sendError(error)
                 onResult(error)
             } else {
                 _uiState.update { current ->

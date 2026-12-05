@@ -160,16 +160,11 @@ class BrowseFragment :
                         title = boldTitle
                         updateMediaItems(state.items, state.focusVersion)
                         updateChatItems(state.videoChats)
-                        var hadError = false
-                        if (state.error != null) {
-                            Toast.makeText(requireContext(), state.error, Toast.LENGTH_LONG).show()
-                            hadError = true
-                        }
-                        if (state.sidebarError != null) {
-                            Toast.makeText(requireContext(), state.sidebarError, Toast.LENGTH_LONG).show()
-                            hadError = true
-                        }
-                        if (hadError) mediaViewModel.consumeError()
+                    }
+                }
+                launch {
+                    mediaViewModel.events.collect { message ->
+                        Toast.makeText(requireContext(), message, Toast.LENGTH_LONG).show()
                     }
                 }
             }
@@ -233,7 +228,7 @@ class BrowseFragment :
                         ).show()
                     return@runOnUiThread
                 }
-                Log.d("Tele", "Launching MPVTube with fast link url=$url")
+                Log.d("Tele", "Launching MPVTube with fast link")
                 val uri = android.net.Uri.parse(url)
                 val intent =
                     Intent(Intent.ACTION_VIEW)
