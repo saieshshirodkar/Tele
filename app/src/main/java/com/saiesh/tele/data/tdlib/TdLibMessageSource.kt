@@ -101,34 +101,18 @@ class TdLibMessageSource(
         }
     }
 
-    private fun extractFastLink(text: String): String? {
-        val regex = "https?://\\S+".toRegex()
-        val fastLine =
-            text
-                .lineSequence()
-                .firstOrNull { it.contains("Download Link:", ignoreCase = true) }
-        if (fastLine != null) {
-            regex
-                .find(fastLine)
-                ?.value
-                ?.trimEnd('.', ',', ')', ']', '>')
-                ?.let { return it }
-        }
-        val downloadLine =
-            text
-                .lineSequence()
-                .firstOrNull { it.contains("Download", ignoreCase = true) && it.contains("http") }
-        if (downloadLine != null) {
-            regex
-                .find(downloadLine)
-                ?.value
-                ?.trimEnd('.', ',', ')', ']', '>')
-                ?.let { return it }
-        }
-        return regex.find(text)?.value?.trimEnd('.', ',', ')', ']', '>')
-    }
-
     fun clearPendingFastLinks() {
         pendingFastLinks.clear()
     }
+}
+
+internal fun extractFastLink(text: String): String? {
+    val regex = "https?://\\S+".toRegex()
+    fun clean(line: String): String? = regex.find(line)?.value?.trimEnd('.', ',', ')', ']', '>')
+
+    text.lineSequence().firstOrNull { it.contains("Link:", ignoreCase = true) }?.let { clean(it) }?.let { return it }
+    text.lineSequence().firstOrNull { it.contains("Download", ignoreCase = true) && it.contains("http") }?.let {
+        clean(it)
+    }?.let { return it }
+    return clean(text)
 }
