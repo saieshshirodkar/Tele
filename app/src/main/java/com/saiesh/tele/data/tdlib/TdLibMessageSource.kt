@@ -108,11 +108,19 @@ class TdLibMessageSource(
 
 internal fun extractFastLink(text: String): String? {
     val regex = "https?://\\S+".toRegex()
+
     fun clean(line: String): String? = regex.find(line)?.value?.trimEnd('.', ',', ')', ']', '>')
 
-    text.lineSequence().firstOrNull { it.contains("Link:", ignoreCase = true) }?.let { clean(it) }?.let { return it }
-    text.lineSequence().firstOrNull { it.contains("Download", ignoreCase = true) && it.contains("http") }?.let {
-        clean(it)
-    }?.let { return it }
+    text
+        .lineSequence()
+        .firstOrNull { it.contains("Link:", ignoreCase = true) }
+        ?.let { clean(it) }
+        ?.let { return it }
+    text
+        .lineSequence()
+        .firstOrNull { it.contains("Download", ignoreCase = true) && it.contains("http") }
+        ?.let {
+            clean(it)
+        }?.let { return it }
     return clean(text)
 }
