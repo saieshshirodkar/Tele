@@ -15,6 +15,8 @@ annotation = "1.11.0"
 media = "1.8.0"
 interpolator = "1.0.0"
 glide = "5.0.10"
+junit5 = "5.11.4"
+junitPlatform = "1.11.4"
 
 [libraries]
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -32,6 +34,9 @@ androidx-media = { group = "androidx.media", name = "media", version.ref = "medi
 androidx-interpolator = { group = "androidx.interpolator", name = "interpolator", version.ref = "interpolator" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "coroutinesAndroid" }
 glide = { group = "com.github.bumptech.glide", name = "glide", version.ref = "glide" }
+kotlin-test-junit5 = { group = "org.jetbrains.kotlin", name = "kotlin-test-junit5", version.ref = "kotlin" }
+junit-jupiter-engine = { group = "org.junit.jupiter", name = "junit-jupiter-engine", version.ref = "junit5" }
+junit-platform-launcher = { group = "org.junit.platform", name = "junit-platform-launcher", version.ref = "junitPlatform" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }
