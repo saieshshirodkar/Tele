@@ -16,24 +16,29 @@ class TdLibFileSource(
     private val client: Client = TdLibClient.client,
 ) {
     private val pendingDownloads = ConcurrentHashMap<Int, MutableList<(String?) -> Unit>>()
+    private val pendingLock = Any()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
 
     fun downloadThumbnail(
         fileId: Int,
         onResult: (String?) -> Unit,
     ) {
-        val callbacks = mutableListOf(onResult)
-        val existing = pendingDownloads.putIfAbsent(fileId, callbacks)
-        if (existing != null) {
-            synchronized(existing) { existing.add(onResult) }
-            return
-        }
+        val isFirst =
+            synchronized(pendingLock) {
+                val existing = pendingDownloads[fileId]
+                if (existing != null) {
+                    existing.add(onResult)
+                    false
+                } else {
+                    pendingDownloads[fileId] = mutableListOf(onResult)
+                    true
+                }
+            }
+        if (!isFirst) return
 
         fun dispatch(path: String?) {
-            val cbs = pendingDownloads.remove(fileId) ?: return
-            synchronized(cbs) {
-                for (cb in cbs) cb(path)
-            }
+            val cbs = synchronized(pendingLock) { pendingDownloads.remove(fileId) } ?: return
+            for (cb in cbs) cb(path)
         }
 
         client.send(TdApi.GetFile(fileId)) { result ->
@@ -58,7 +63,6 @@ class TdLibFileSource(
             var timeoutFuture: ScheduledFuture<*>? = null
 
             fun cleanup(path: String?) {
-                pendingDownloads.remove(fileId)
                 TdLibClient.removeUpdateHandler(updateHandler)
                 timeoutFuture?.cancel(false)
                 dispatch(path)
@@ -107,7 +111,7 @@ class TdLibFileSource(
     }
 
     fun clearPending() {
-        pendingDownloads.clear()
+        synchronized(pendingLock) { pendingDownloads.clear() }
         scheduler.shutdownNow()
     }
 }
