@@ -44,4 +44,15 @@ class FastLinkParserTest {
     fun returnsNullWithoutUrl() {
         assertNull(extractFastLink("Download link unavailable"))
     }
+
+    @Test
+    fun stripsMarkdownWrapping() {
+        assertEquals("https://x/y", extractFastLink("Link: **https://x/y**"))
+        assertEquals("https://x/y", extractFastLink("Link: `https://x/y`"))
+    }
+
+    @Test
+    fun acceptsUppercaseScheme() {
+        assertEquals("HTTPS://x/y", extractFastLink("Link: HTTPS://x/y"))
+    }
 }

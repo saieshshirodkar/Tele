@@ -91,6 +91,48 @@ class MediaMapperTest {
     }
 
     @Test
+    fun mapsVideoNote() {
+        val content =
+            TdApi.MessageVideoNote().apply {
+                videoNote =
+                    TdApi.VideoNote().apply {
+                        video =
+                            TdApi.File().apply {
+                                id = 14
+                                size = 700
+                            }
+                        duration = 12
+                    }
+            }
+        val item = MediaMapper.mapMessage(message(content))
+        assertEquals(MediaType.Video, item?.type)
+        assertEquals("Video Note", item?.title)
+        assertEquals(14, item?.fileId)
+        assertEquals(12, item?.durationSeconds)
+        assertEquals(700L, item?.fileSizeBytes)
+    }
+
+    @Test
+    fun fallsBackToDefaultTitles() {
+        val videoNoName =
+            TdApi.MessageVideo().apply {
+                video = TdApi.Video().apply { video = TdApi.File().apply { id = 15 } }
+                caption = TdApi.FormattedText().apply { text = "" }
+            }
+        assertEquals("Video", MediaMapper.mapMessage(message(videoNoName))?.title)
+
+        val animationNoName =
+            TdApi.MessageAnimation().apply {
+                animation =
+                    TdApi.Animation().apply {
+                        animation = TdApi.File().apply { id = 16 }
+                    }
+                caption = TdApi.FormattedText().apply { text = "  " }
+            }
+        assertEquals("Animation", MediaMapper.mapMessage(message(animationNoName))?.title)
+    }
+
+    @Test
     fun videoTypeAgreesWithMapper() {
         val contents =
             listOf(

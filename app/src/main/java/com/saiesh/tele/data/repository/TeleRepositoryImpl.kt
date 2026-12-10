@@ -52,19 +52,20 @@ class TeleRepositoryImpl(
             val searchPending = AtomicInteger(filters.size)
             val lock = Any()
             val videoChats = mutableSetOf<Long>()
+            var firstError: String? = null
 
             for (filter in filters) {
-                chatSource.searchMessagesAcrossChats(mainList, filter, SEARCH_LIMIT_PER_FILTER) { messages, _ ->
+                chatSource.searchMessagesAcrossChats(mainList, filter, SEARCH_LIMIT_PER_FILTER) { messages, error ->
                     synchronized(lock) {
+                        if (error != null && firstError == null) firstError = error
                         for (msg in messages) {
-                            if (msg.content is TdApi.MessageDocument) {
-                                val doc = (msg.content as TdApi.MessageDocument).document
-                                if (doc == null || !doc.mimeType.startsWith("video/", ignoreCase = true)) continue
+                            if (MediaMapper.isMessageVideoType(msg)) {
+                                videoChats.add(msg.chatId)
                             }
-                            videoChats.add(msg.chatId)
                         }
                         if (searchPending.decrementAndGet() == 0) {
-                            chatSource.getChatsInOrder(SEARCH_LIMIT_PER_FILTER * 4) { orderedIds, _ ->
+                            val searchError = firstError
+                            chatSource.getChatsInOrder(SEARCH_LIMIT_PER_FILTER * 4) { orderedIds, chatsError ->
                                 val chatIdsToFetch = mutableListOf(savedChatId)
                                 for (id in orderedIds) {
                                     if (id != savedChatId && id in videoChats) {
@@ -72,7 +73,14 @@ class TeleRepositoryImpl(
                                         if (chatIdsToFetch.size >= limit * 2 + 1) break
                                     }
                                 }
-                                fetchChatTitles(chatIdsToFetch, savedChatId, selectedChatId, limit, onResult)
+                                fetchChatTitles(
+                                    chatIdsToFetch,
+                                    savedChatId,
+                                    selectedChatId,
+                                    limit,
+                                    chatsError ?: searchError,
+                                    onResult,
+                                )
                             }
                         }
                     }
@@ -86,10 +94,11 @@ class TeleRepositoryImpl(
         savedChatId: Long,
         selectedChatId: Long?,
         limit: Int,
+        finishError: String?,
         onResult: (List<VideoChatItem>, String?) -> Unit,
     ) {
         if (chatIds.isEmpty()) {
-            onResult(emptyList(), null)
+            onResult(emptyList(), finishError)
             return
         }
 
@@ -108,7 +117,7 @@ class TeleRepositoryImpl(
                 chatMap[id]?.let { ordered.add(it) }
                 if (ordered.size >= limit + 1) break
             }
-            onResult(ordered, null)
+            onResult(ordered, finishError)
         }
 
         for (chatId in chatIds) {
@@ -213,13 +222,22 @@ class TeleRepositoryImpl(
                 TdApi.SearchMessagesFilterDocument(),
             )
 
+        if (limit <= 0) {
+            onResult(emptyList(), 0L, "Invalid page size")
+            return
+        }
+
         val pending = AtomicInteger(filters.size)
         val lock = Any()
         val collected = mutableListOf<MediaItem>()
+        var firstError: String? = null
+        var hasMoreSignal = false
 
         for (filter in filters) {
-            mediaSource.searchChatMessages(chatId, filter, limit * 3, null) { messages, _ ->
+            mediaSource.searchChatMessages(chatId, filter, limit * 3, null) { messages, nextFromMessageId, error ->
                 synchronized(lock) {
+                    if (error != null && firstError == null) firstError = error
+                    if (nextFromMessageId != 0L) hasMoreSignal = true
                     for (msg in messages) {
                         val item = MediaMapper.mapMessage(msg)
                         if (item != null && item.type == MediaType.Video) {
@@ -227,13 +245,12 @@ class TeleRepositoryImpl(
                         }
                     }
                     if (pending.decrementAndGet() == 0) {
-                        val result =
-                            collected
-                                .distinctBy { it.chatId to it.messageId }
-                                .sortedByDescending { it.date }
-                        val page = result.take(limit)
-                        val nextId = if (result.size > limit) result[limit - 1].messageId else 0L
-                        onResult(page, nextId, null)
+                        if (collected.isEmpty() && firstError != null) {
+                            onResult(emptyList(), 0L, firstError)
+                        } else {
+                            val (page, nextId) = mergeInitialPage(collected, limit, hasMoreSignal)
+                            onResult(page, nextId, null)
+                        }
                     }
                 }
             }
@@ -246,32 +263,53 @@ class TeleRepositoryImpl(
         fromMessageId: Long,
         onResult: (List<MediaItem>, Long, String?) -> Unit,
     ) {
-        mediaSource.getChatHistory(chatId, fromMessageId, HISTORY_PAGE_SIZE) { messages, error ->
-            if (error != null) {
-                onResult(emptyList(), 0L, error)
-                return@getChatHistory
-            }
-            val trimmed =
-                if (messages.firstOrNull()?.id == fromMessageId) {
-                    messages.drop(1)
-                } else {
-                    messages
-                }
-            val items =
-                trimmed
-                    .mapNotNull(MediaMapper::mapMessage)
-                    .filter { it.type == MediaType.Video }
-            val page = items.take(limit)
-            val nextId =
-                if (page.size >= limit) {
-                    page.last().messageId
-                } else if (trimmed.size < HISTORY_PAGE_SIZE) {
-                    0L
-                } else {
-                    trimmed.last().id
-                }
-            onResult(page, nextId, null)
+        if (limit <= 0) {
+            onResult(emptyList(), 0L, "Invalid page size")
+            return
         }
+
+        val accumulated = mutableListOf<MediaItem>()
+        var lastBatchLastId = fromMessageId
+
+        fun fetchBatch(fromId: Long) {
+            mediaSource.getChatHistory(chatId, fromId, HISTORY_PAGE_SIZE) { messages, error ->
+                if (error != null) {
+                    if (accumulated.isEmpty()) {
+                        onResult(emptyList(), 0L, error)
+                    } else {
+                        onResult(accumulated.take(limit), lastBatchLastId, error)
+                    }
+                    return@getChatHistory
+                }
+                val batchIds = messages.map { it.id }
+                val trimmed =
+                    if (messages.firstOrNull()?.id == fromId) {
+                        messages.drop(1)
+                    } else {
+                        messages
+                    }
+                val seen = accumulated.mapTo(mutableSetOf()) { it.messageId }
+                for (msg in trimmed) {
+                    val item = MediaMapper.mapMessage(msg) ?: continue
+                    if (item.type == MediaType.Video && seen.add(item.messageId)) {
+                        accumulated.add(item)
+                    }
+                }
+                if (accumulated.size >= limit) {
+                    onResult(accumulated.take(limit), accumulated[limit - 1].messageId, null)
+                    return@getChatHistory
+                }
+                val cursor = nextHistoryCursor(batchIds, fromId)
+                if (cursor == null) {
+                    onResult(accumulated.take(limit), 0L, null)
+                } else {
+                    lastBatchLastId = cursor
+                    fetchBatch(cursor)
+                }
+            }
+        }
+
+        fetchBatch(fromMessageId)
     }
 
     override fun deleteMessage(
@@ -305,7 +343,7 @@ class TeleRepositoryImpl(
 
     override fun shutdown() {
         handlerScheduler.shutdown()
-        fileSource.clearPending()
+        fileSource.shutdown()
         messageSource.clearPendingFastLinks()
         chatSource.clearCache()
     }

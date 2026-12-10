@@ -4,11 +4,30 @@ import com.saiesh.tele.core.tdlib.TdLibClient
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ScheduledExecutorService
+import java.util.concurrent.ScheduledFuture
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 class TdLibMessageSource(
     private val client: Client = TdLibClient.client,
 ) {
-    private val pendingFastLinks = ConcurrentHashMap<Pair<Long, Long>, Boolean>()
+    private class PendingFastLink(
+        val onResult: (String?, String?) -> Unit,
+    ) {
+        val completed = AtomicBoolean(false)
+
+        @Volatile var forwardedId: Long? = null
+
+        @Volatile var botChatId: Long? = null
+
+        @Volatile var handler: ((TdApi.Object?) -> Unit)? = null
+
+        @Volatile var timeoutFuture: ScheduledFuture<*>? = null
+    }
+
+    private val pendingFastLinks = ConcurrentHashMap<Pair<Long, Long>, PendingFastLink>()
 
     fun deleteMessages(
         chatId: Long,
@@ -28,24 +47,58 @@ class TdLibMessageSource(
         botUsername: String,
         chatId: Long,
         messageId: Long,
-        handlerScheduler: java.util.concurrent.ScheduledExecutorService,
+        handlerScheduler: ScheduledExecutorService,
         timeoutSeconds: Long,
         onResult: (String?, String?) -> Unit,
     ) {
         val key = chatId to messageId
-        if (pendingFastLinks.putIfAbsent(key, true) != null) {
+        val pending = PendingFastLink(onResult)
+        if (pendingFastLinks.putIfAbsent(key, pending) != null) {
             onResult(null, "Already requesting link for this item")
             return
         }
 
+        fun finish(
+            link: String?,
+            error: String?,
+        ) = finishPending(key, pending, link, error)
+
+        try {
+            pending.timeoutFuture =
+                handlerScheduler.schedule(
+                    { finish(null, "Bot did not respond in time") },
+                    timeoutSeconds,
+                    TimeUnit.SECONDS,
+                )
+        } catch (e: RejectedExecutionException) {
+            finish(null, "Bot did not respond in time")
+            return
+        }
+
+        val handler: (TdApi.Object?) -> Unit =
+            handler@{ update ->
+                if (pending.completed.get()) return@handler
+                val forwardedId = pending.forwardedId ?: return@handler
+                val newMsg = (update as? TdApi.UpdateNewMessage)?.message ?: return@handler
+                if (newMsg.chatId != pending.botChatId) return@handler
+                val text = (newMsg.content as? TdApi.MessageText)?.text?.text ?: return@handler
+                val replyTo = newMsg.replyTo as? TdApi.MessageReplyToMessage
+                if (replyTo?.messageId != forwardedId) return@handler
+                val link = extractFastLink(text) ?: return@handler
+                finish(link, null)
+            }
+        pending.handler = handler
+        TdLibClient.addUpdateHandler(handler)
+
         client.send(TdApi.SearchPublicChat(botUsername)) { chatResult ->
             val botChat = chatResult as? TdApi.Chat
             if (botChat == null) {
-                pendingFastLinks.remove(key)
                 val error = (chatResult as? TdApi.Error)?.message ?: "Bot chat not found"
-                onResult(null, error)
+                finish(null, error)
                 return@send
             }
+            pending.botChatId = botChat.id
+            if (pending.completed.get()) return@send
 
             val forwardRequest =
                 TdApi.ForwardMessages(
@@ -60,56 +113,44 @@ class TdLibMessageSource(
             client.send(forwardRequest) { forwardResult ->
                 val forwarded = (forwardResult as? TdApi.Messages)?.messages?.firstOrNull()
                 if (forwarded == null) {
-                    pendingFastLinks.remove(key)
                     val error = (forwardResult as? TdApi.Error)?.message ?: "Failed to forward"
-                    onResult(null, error)
+                    finish(null, error)
                     return@send
                 }
-
-                val completed =
-                    java.util.concurrent.atomic
-                        .AtomicBoolean(false)
-                var timeoutFuture: java.util.concurrent.ScheduledFuture<*>? = null
-                lateinit var updateHandler: (TdApi.Object?) -> Unit
-
-                updateHandler = updateHandler@{ update ->
-                    if (completed.get()) return@updateHandler
-                    val newMsg = (update as? TdApi.UpdateNewMessage)?.message ?: return@updateHandler
-                    if (newMsg.chatId != botChat.id) return@updateHandler
-                    val text = (newMsg.content as? TdApi.MessageText)?.text?.text ?: return@updateHandler
-                    val replyTo = newMsg.replyTo as? TdApi.MessageReplyToMessage
-                    if (replyTo?.messageId != forwarded.id) return@updateHandler
-                    val link = extractFastLink(text) ?: return@updateHandler
-                    if (completed.compareAndSet(false, true)) {
-                        pendingFastLinks.remove(key)
-                        timeoutFuture?.cancel(false)
-                        TdLibClient.removeUpdateHandler(updateHandler)
-                        onResult(link, null)
-                    }
-                }
-
-                timeoutFuture =
-                    handlerScheduler.schedule({
-                        if (completed.compareAndSet(false, true)) {
-                            pendingFastLinks.remove(key)
-                            TdLibClient.removeUpdateHandler(updateHandler)
-                            onResult(null, "Bot did not respond in time")
-                        }
-                    }, timeoutSeconds, java.util.concurrent.TimeUnit.SECONDS)
-                TdLibClient.addUpdateHandler(updateHandler)
+                pending.forwardedId = forwarded.id
             }
         }
     }
 
+    private fun finishPending(
+        key: Pair<Long, Long>,
+        pending: PendingFastLink,
+        link: String?,
+        error: String?,
+    ) {
+        if (!pending.completed.compareAndSet(false, true)) return
+        pendingFastLinks.remove(key, pending)
+        pending.handler?.let { TdLibClient.removeUpdateHandler(it) }
+        pending.timeoutFuture?.cancel(false)
+        pending.onResult(link, error)
+    }
+
     fun clearPendingFastLinks() {
-        pendingFastLinks.clear()
+        val pendings = pendingFastLinks.entries.toList()
+        pendings.forEach { (key, pending) -> finishPending(key, pending, null, "Request cancelled") }
     }
 }
 
-internal fun extractFastLink(text: String): String? {
-    val regex = "https?://\\S+".toRegex()
+private val fastLinkRegex = Regex("https?://\\S+", RegexOption.IGNORE_CASE)
+private val fastLinkTrailing = charArrayOf('.', ',', ')', ']', '>', '*', '_', '`', '\'', '"')
 
-    fun clean(line: String): String? = regex.find(line)?.value?.trimEnd('.', ',', ')', ']', '>')
+internal fun extractFastLink(text: String): String? {
+    fun clean(line: String): String? =
+        fastLinkRegex
+            .find(line)
+            ?.value
+            ?.trimEnd(*fastLinkTrailing)
+            ?.takeIf { it.isNotEmpty() }
 
     text
         .lineSequence()
@@ -118,9 +159,8 @@ internal fun extractFastLink(text: String): String? {
         ?.let { return it }
     text
         .lineSequence()
-        .firstOrNull { it.contains("Download", ignoreCase = true) && it.contains("http") }
-        ?.let {
-            clean(it)
-        }?.let { return it }
+        .firstOrNull { it.contains("Download", ignoreCase = true) && it.contains("http", ignoreCase = true) }
+        ?.let { clean(it) }
+        ?.let { return it }
     return clean(text)
 }

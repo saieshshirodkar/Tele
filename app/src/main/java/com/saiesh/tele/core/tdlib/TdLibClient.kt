@@ -4,6 +4,7 @@ import android.util.Log
 import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.CopyOnWriteArrayList
+import kotlin.coroutines.cancellation.CancellationException
 
 object TdLibClient {
     private const val TAG = "TdLibClient"
@@ -25,6 +26,8 @@ object TdLibClient {
             handlers.forEach { handler ->
                 try {
                     handler(value)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Error in $name handler", e)
                 }
@@ -53,11 +56,21 @@ object TdLibClient {
             { error ->
                 try {
                     errorHandlers.dispatch(error)
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Error dispatching error", e)
                 }
             },
-            null,
+            { error ->
+                try {
+                    errorHandlers.dispatch(error)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    Log.e(TAG, "Error dispatching default error", e)
+                }
+            },
         )
     }
 

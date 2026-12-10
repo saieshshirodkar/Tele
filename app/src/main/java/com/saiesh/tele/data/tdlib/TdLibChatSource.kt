@@ -8,8 +8,12 @@ import org.drinkless.tdlib.TdApi
 class TdLibChatSource(
     private val client: Client = TdLibClient.client,
 ) {
-    private var cachedMeId: Long? = null
-    private var cachedSavedMessagesChatId: Long? = null
+    @Volatile private var cachedMeId: Long? = null
+
+    @Volatile private var cachedSavedMessagesChatId: Long? = null
+
+    private val resolveLock = Any()
+    private var resolveWaiters: MutableList<(Long?, String?) -> Unit>? = null
 
     init {
         cachedSavedMessagesChatId = TeleCache.loadSavedMessagesChatId()
@@ -25,21 +29,47 @@ class TdLibChatSource(
             return
         }
 
+        val isFirst =
+            synchronized(resolveLock) {
+                val existing = resolveWaiters
+                if (existing != null) {
+                    existing.add(onResult)
+                    false
+                } else {
+                    resolveWaiters = mutableListOf(onResult)
+                    true
+                }
+            }
+        if (!isFirst) return
+
+        fun finish(
+            chatId: Long?,
+            error: String?,
+        ) {
+            val waiters =
+                synchronized(resolveLock) {
+                    val taken = resolveWaiters
+                    resolveWaiters = null
+                    taken
+                } ?: return
+            waiters.forEach { it(chatId, error) }
+        }
+
         fun createChat(userId: Long) {
             client.send(TdApi.CreatePrivateChat(userId, false)) { result ->
                 when (result) {
                     is TdApi.Chat -> {
                         cachedSavedMessagesChatId = result.id
+                        finish(result.id, null)
                         TeleCache.saveSavedMessagesChatId(result.id)
-                        onResult(result.id, null)
                     }
 
                     is TdApi.Error -> {
-                        onResult(null, result.message)
+                        finish(null, result.message)
                     }
 
                     else -> {
-                        onResult(null, "Failed to open Saved Messages")
+                        finish(null, "Failed to open Saved Messages")
                     }
                 }
             }
@@ -60,11 +90,11 @@ class TdLibChatSource(
                 }
 
                 is TdApi.Error -> {
-                    onResult(null, result.message)
+                    finish(null, result.message)
                 }
 
                 else -> {
-                    onResult(null, "Failed to load user")
+                    finish(null, "Failed to load user")
                 }
             }
         }

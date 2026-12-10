@@ -12,7 +12,7 @@ class TdLibMediaSource(
         filter: TdApi.SearchMessagesFilter,
         limit: Int,
         fromMessageId: Long?,
-        onResult: (List<TdApi.Message>, String?) -> Unit,
+        onResult: (List<TdApi.Message>, Long, String?) -> Unit,
     ) {
         val offset = if (fromMessageId == null || fromMessageId == 0L) 0 else 1
         val query =
@@ -23,21 +23,25 @@ class TdLibMediaSource(
                 null,
                 fromMessageId ?: 0,
                 offset,
-                limit,
+                limit.coerceIn(1, MAX_SEARCH_LIMIT),
                 filter,
             )
         client.send(query) { result ->
             when (result) {
                 is TdApi.FoundChatMessages -> {
-                    onResult(result.messages?.toList().orEmpty(), null)
+                    onResult(
+                        result.messages?.toList().orEmpty(),
+                        result.nextFromMessageId,
+                        null,
+                    )
                 }
 
                 is TdApi.Error -> {
-                    onResult(emptyList(), result.message)
+                    onResult(emptyList(), 0L, result.message)
                 }
 
                 else -> {
-                    onResult(emptyList(), "Unexpected response")
+                    onResult(emptyList(), 0L, "Unexpected response")
                 }
             }
         }

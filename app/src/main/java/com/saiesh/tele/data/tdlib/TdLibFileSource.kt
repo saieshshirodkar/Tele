@@ -5,6 +5,7 @@ import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.Executors
+import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ScheduledFuture
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -15,7 +16,16 @@ private const val THUMBNAIL_DOWNLOAD_PRIORITY = 32
 class TdLibFileSource(
     private val client: Client = TdLibClient.client,
 ) {
-    private val pendingDownloads = ConcurrentHashMap<Int, MutableList<(String?) -> Unit>>()
+    private class PendingDownload {
+        val callbacks = mutableListOf<(String?) -> Unit>()
+        val completed = AtomicBoolean(false)
+
+        @Volatile var handler: ((TdApi.Object?) -> Unit)? = null
+
+        @Volatile var timeoutFuture: ScheduledFuture<*>? = null
+    }
+
+    private val pendingDownloads = ConcurrentHashMap<Int, PendingDownload>()
     private val pendingLock = Any()
     private val scheduler = Executors.newSingleThreadScheduledExecutor()
 
@@ -23,87 +33,113 @@ class TdLibFileSource(
         fileId: Int,
         onResult: (String?) -> Unit,
     ) {
-        val isFirst =
+        val created = PendingDownload()
+        val existing =
             synchronized(pendingLock) {
-                val existing = pendingDownloads[fileId]
-                if (existing != null) {
-                    existing.add(onResult)
-                    false
+                val current = pendingDownloads[fileId]
+                if (current != null) {
+                    current.callbacks.add(onResult)
+                    current
                 } else {
-                    pendingDownloads[fileId] = mutableListOf(onResult)
-                    true
+                    created.callbacks.add(onResult)
+                    pendingDownloads[fileId] = created
+                    null
                 }
             }
-        if (!isFirst) return
+        if (existing != null) return
+        val target = created
 
-        fun dispatch(path: String?) {
-            val cbs = synchronized(pendingLock) { pendingDownloads.remove(fileId) } ?: return
-            for (cb in cbs) cb(path)
+        fun finish(path: String?) {
+            if (!target.completed.compareAndSet(false, true)) return
+            val callbacks =
+                synchronized(pendingLock) {
+                    pendingDownloads.remove(fileId, target)
+                    val taken = target.callbacks.toList()
+                    target.callbacks.clear()
+                    taken
+                }
+            target.handler?.let { TdLibClient.removeUpdateHandler(it) }
+            target.timeoutFuture?.cancel(false)
+            callbacks.forEach { it(path) }
         }
 
-        client.send(TdApi.GetFile(fileId)) { result ->
-            if (result is TdApi.Error) {
-                dispatch(null)
-                return@send
-            }
-            val file =
-                result as? TdApi.File ?: run {
-                    dispatch(null)
-                    return@send
-                }
-            val local = file.local
-            val existing = local?.path?.takeIf { it.isNotBlank() && local.isDownloadingCompleted }
-            if (existing != null) {
-                dispatch(existing)
-                return@send
-            }
+        try {
+            target.timeoutFuture =
+                scheduler.schedule(
+                    {
+                        if (target.completed.compareAndSet(false, true)) {
+                            client.send(TdApi.CancelDownloadFile(fileId, true)) {}
+                            val callbacks =
+                                synchronized(pendingLock) {
+                                    pendingDownloads.remove(fileId, target)
+                                    val taken = target.callbacks.toList()
+                                    target.callbacks.clear()
+                                    taken
+                                }
+                            target.handler?.let { TdLibClient.removeUpdateHandler(it) }
+                            callbacks.forEach { it(null) }
+                        }
+                    },
+                    DOWNLOAD_TIMEOUT_SECONDS,
+                    TimeUnit.SECONDS,
+                )
+        } catch (e: RejectedExecutionException) {
+            finish(null)
+            return
+        }
 
-            val completed = AtomicBoolean(false)
-            lateinit var updateHandler: (TdApi.Object?) -> Unit
-            var timeoutFuture: ScheduledFuture<*>? = null
-
-            fun cleanup(path: String?) {
-                TdLibClient.removeUpdateHandler(updateHandler)
-                timeoutFuture?.cancel(false)
-                dispatch(path)
-            }
-
-            updateHandler = updateHandler@{ update ->
-                if (completed.get()) return@updateHandler
-                val updateFile = update as? TdApi.UpdateFile ?: return@updateHandler
-                if (updateFile.file.id != fileId) return@updateHandler
+        val handler: (TdApi.Object?) -> Unit =
+            handler@{ update ->
+                if (target.completed.get()) return@handler
+                val updateFile = update as? TdApi.UpdateFile ?: return@handler
+                if (updateFile.file.id != fileId) return@handler
                 val path =
                     updateFile.file.local
                         ?.path
                         ?.takeIf { it.isNotBlank() }
                 val isReady = updateFile.file.local?.isDownloadingCompleted == true
-                if (path != null && isReady && completed.compareAndSet(false, true)) {
-                    cleanup(path)
+                if (path != null && isReady) {
+                    finish(path)
                 }
             }
+        target.handler = handler
+        TdLibClient.addUpdateHandler(handler)
 
-            TdLibClient.addUpdateHandler(updateHandler)
-            timeoutFuture =
-                scheduler.schedule({
-                    if (completed.compareAndSet(false, true)) {
-                        client.send(TdApi.CancelDownloadFile(fileId, true)) {}
-                        cleanup(null)
-                    }
-                }, DOWNLOAD_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+        client.send(TdApi.GetFile(fileId)) { result ->
+            if (result is TdApi.Error) {
+                finish(null)
+                return@send
+            }
+            val file =
+                result as? TdApi.File ?: run {
+                    finish(null)
+                    return@send
+                }
+            val local = file.local
+            val existingPath =
+                local?.path?.takeIf { it.isNotBlank() && local.isDownloadingCompleted }
+            if (existingPath != null) {
+                finish(existingPath)
+                return@send
+            }
+            if (target.completed.get()) return@send
+
             client.send(TdApi.DownloadFile(fileId, THUMBNAIL_DOWNLOAD_PRIORITY, 0, 0, true)) { downloadResult ->
                 when (downloadResult) {
                     is TdApi.File -> {
                         val path = downloadResult.local?.path?.takeIf { it.isNotBlank() }
                         val ready = downloadResult.local?.isDownloadingCompleted == true
-                        if (ready && path != null && completed.compareAndSet(false, true)) {
-                            cleanup(path)
+                        if (ready && path != null) {
+                            finish(path)
                         }
                     }
 
                     is TdApi.Error -> {
-                        if (completed.compareAndSet(false, true)) {
-                            cleanup(null)
-                        }
+                        finish(null)
+                    }
+
+                    else -> {
+                        Unit
                     }
                 }
             }
@@ -111,7 +147,29 @@ class TdLibFileSource(
     }
 
     fun clearPending() {
-        synchronized(pendingLock) { pendingDownloads.clear() }
+        val targets =
+            synchronized(pendingLock) {
+                val taken = pendingDownloads.values.toList()
+                pendingDownloads.clear()
+                taken
+            }
+        targets.forEach { target ->
+            if (target.completed.compareAndSet(false, true)) {
+                target.handler?.let { TdLibClient.removeUpdateHandler(it) }
+                target.timeoutFuture?.cancel(false)
+                val callbacks =
+                    synchronized(pendingLock) {
+                        val taken = target.callbacks.toList()
+                        target.callbacks.clear()
+                        taken
+                    }
+                callbacks.forEach { it(null) }
+            }
+        }
+    }
+
+    fun shutdown() {
+        clearPending()
         scheduler.shutdownNow()
     }
 }
