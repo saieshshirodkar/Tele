@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.util.Log
 import com.saiesh.tele.BuildConfig
+import com.saiesh.tele.R
 import com.saiesh.tele.core.tdlib.TdLibClient
 import com.saiesh.tele.data.store.ApiCredentialsStore
 import com.saiesh.tele.domain.model.AuthStep
@@ -30,6 +31,10 @@ class TelegramAuthManager(
 
     private var updateHandlerRef: ((TdApi.Object?) -> Unit)? = null
     private var errorHandlerRef: ((Throwable?) -> Unit)? = null
+    private var pendingApiId: String? = null
+    private var pendingApiHash: String? = null
+
+    @Volatile private var parametersInFlight = false
 
     init {
         val updateHandler: (TdApi.Object?) -> Unit = ::handleUpdate
@@ -61,7 +66,8 @@ class TelegramAuthManager(
         apiId: String,
         apiHash: String,
     ) {
-        credentialsStore.save(apiId, apiHash)
+        pendingApiId = apiId.trim()
+        pendingApiHash = apiHash.trim()
         _uiState.update { it.copy(apiId = apiId, apiHash = apiHash, isLoading = true, message = null) }
         client.send(TdApi.GetAuthorizationState()) { result ->
             when (result) {
@@ -81,7 +87,20 @@ class TelegramAuthManager(
         Log.d(TAG, "Auth state: ${state?.javaClass?.simpleName}")
         when (state) {
             is TdApi.AuthorizationStateWaitTdlibParameters -> {
-                setTdlibParameters()
+                if (!parametersInFlight) {
+                    setTdlibParameters()
+                }
+            }
+
+            is TdApi.AuthorizationStateWaitEmailAddress,
+            is TdApi.AuthorizationStateWaitRegistration,
+            -> {
+                _uiState.update {
+                    it.copy(
+                        message = context.getString(R.string.msg_additional_verification),
+                        isLoading = false,
+                    )
+                }
             }
 
             is TdApi.AuthorizationStateWaitPhoneNumber -> {
@@ -101,15 +120,15 @@ class TelegramAuthManager(
             }
 
             is TdApi.AuthorizationStateLoggingOut -> {
-                _uiState.update { it.copy(message = "Logging out…", isLoading = true) }
+                _uiState.update { it.copy(message = context.getString(R.string.msg_logging_out), isLoading = true) }
             }
 
             is TdApi.AuthorizationStateClosing -> {
-                _uiState.update { it.copy(message = "Closing session…", isLoading = true) }
+                _uiState.update { it.copy(message = context.getString(R.string.msg_closing_session), isLoading = true) }
             }
 
             is TdApi.AuthorizationStateClosed -> {
-                _uiState.update { it.copy(message = "Session closed", isLoading = false) }
+                _uiState.update { it.copy(message = context.getString(R.string.msg_session_closed), isLoading = false) }
             }
 
             else -> {}
@@ -133,28 +152,23 @@ class TelegramAuthManager(
     }
 
     private fun setTdlibParameters() {
-        val storedApiId = credentialsStore.getApiId()
-        val storedApiHash = credentialsStore.getApiHash()
-        val buildApiId = BuildConfig.TELEGRAM_API_ID.toIntOrNull() ?: 0
-        val buildApiHash = BuildConfig.TELEGRAM_API_HASH
-        val apiId =
-            when {
-                !storedApiId.isNullOrBlank() -> storedApiId.toIntOrNull() ?: 0
-                else -> buildApiId
-            }
-        val apiHash = if (!storedApiHash.isNullOrBlank()) storedApiHash else buildApiHash
+        val storedApiId = pendingApiId ?: credentialsStore.getApiId()
+        val storedApiHash = pendingApiHash ?: credentialsStore.getApiHash()
+        val apiId = storedApiId?.toIntOrNull() ?: 0
+        val apiHash = storedApiHash.orEmpty()
         if (apiId == 0 || apiHash.isBlank()) {
             _uiState.update {
                 it.copy(
                     step = AuthStep.EnterApiKeys,
                     apiId = storedApiId.orEmpty(),
                     apiHash = storedApiHash.orEmpty(),
-                    message = "Enter your Telegram API ID and Hash",
+                    message = context.getString(R.string.msg_enter_api_keys),
                     isLoading = false,
                 )
             }
             return
         }
+        parametersInFlight = true
         val databaseDir = File(context.filesDir, "tdlib").absolutePath
         val filesDir = File(context.filesDir, "tdlib_files").absolutePath
 
@@ -176,7 +190,18 @@ class TelegramAuthManager(
                 BuildConfig.VERSION_NAME,
             )
         client.send(parameters) { result ->
-            handleResult(result)
+            parametersInFlight = false
+            if (result is TdApi.Ok) {
+                val pendingId = pendingApiId
+                val pendingHash = pendingApiHash
+                if (!pendingId.isNullOrBlank() && !pendingHash.isNullOrBlank()) {
+                    credentialsStore.save(pendingId, pendingHash)
+                    pendingApiId = null
+                    pendingApiHash = null
+                }
+            } else {
+                handleResult(result)
+            }
         }
     }
 
