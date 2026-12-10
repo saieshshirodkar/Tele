@@ -10,7 +10,7 @@ These are the limits and quirks a developer will hit. Each item states the obser
 
 ## Build and release
 
-R8 and resource shrinking are disabled in `app/build.gradle.kts`. Enabling them requires keep rules for `org.drinkless.tdlib` and a device test, so the current APK stays large. The measured sizes are in [build and run](build-and-run.md).
+R8 minification and resource shrinking are enabled in `app/build.gradle.kts`, with a package-wide keep for `org.drinkless.tdlib` (JNI registration) and full keeps for the two serialized cache models in `app/proguard-rules.pro`. Release APKs dropped by about 3.1 MB per split after enabling both. A device smoke test (login, grid, thumbnails, fast link, delete) is still required before trusting an optimized build on hardware. The measured sizes are in [build and run](build-and-run.md).
 
 Ktlint is a local helper and runs through `scripts/lint.py`. CI has no lint step. The vendored Leanback fork needs its own verification checklist before any swap or edit; see the [fork doc](leanback-fork.md).
 
@@ -44,4 +44,4 @@ The fast-link request accepts only a direct reply from the bot to the forwarded 
 
 ## Open work
 
-No test suite exists. Test dependencies were removed from the version catalog because no module wired them. Adding tests means wiring dependencies and writing the first suite.
+JVM unit tests cover the mapper, paging helpers, fast-link parser, cache key handling, credential encoding, and duration formatting. The ViewModels, repository orchestration, TDLib sources, and cache persistence have no tests yet. There is no instrumented test source set, because the bundle ships no x86 native libraries for an emulator to load.

@@ -1,6 +1,6 @@
 # Overview
 
-Tele is an Android TV client in `app/` that browses Telegram media through TDLib and hands video playback to MPVTube. It runs on TV boxes with a Leanback interface and has no test suite.
+Tele is an Android TV client in `app/` that browses Telegram media through TDLib and hands video playback to MPVTube. It runs on TV boxes with a Leanback interface. JVM unit tests cover the mapper, paging, and parsing logic; nothing runs on a device in CI.
 
 ## What the app does
 
@@ -14,7 +14,7 @@ Tele is a browser and a launcher. It does not send messages or edit chats, and i
 
 ### Sign in
 
-[TgLibClient](architecture.md) receives TDLib updates. `TelegramAuthManager` walks the authorization states and exposes one `AuthUiState`. `AuthFragment` renders the current step. `MainActivity` shows the auth fragment first and swaps to `BrowseFragment` only after authorization succeeds.
+[TdLibClient](architecture.md) receives TDLib updates. `TelegramAuthManager` walks the authorization states and exposes one `AuthUiState`. `AuthFragment` renders the current step. `MainActivity` shows the auth fragment first and swaps to `BrowseFragment` only after authorization succeeds.
 
 ### Browse
 

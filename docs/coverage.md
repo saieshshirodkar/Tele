@@ -64,4 +64,4 @@ Every document in this tree is drafted. Review by a second reader has not happen
 
 ## Unknowns
 
-No device install or playback test was performed, because no TV was attached. The release workflow was not run end to end; the release build and signature were verified locally. Live Telegram API verification was not performed, and both Telegram keys are absent from `local.properties`. There are no tests to run.
+No device install or playback test was performed, because no TV was attached. The release workflow was not run end to end; the release build and signature were verified locally. Live Telegram API verification was not performed, and Telegram credentials are never read from the build: they are entered in-app and stored encrypted on device. JVM and Python unit tests run locally and in CI.

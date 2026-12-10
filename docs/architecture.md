@@ -38,7 +38,7 @@ Delete operations filter on both chat ID and message ID. New-message deduplicati
 
 ## Cache and credentials
 
-`TeleCache` uses Java serialization under `context.cacheDir`. It stores sidebar rows, per-chat media pages, chat titles, chat order, the Saved Messages chat ID, and the user ID. Media cache files older than seven days are removed at startup.
+`TeleCache` uses Java serialization under `context.cacheDir`, with writes done through a temp file and rename so a kill mid-write cannot truncate the previous cache. It stores sidebar rows, per-chat media pages, chat titles (kept in memory after first read), the Saved Messages chat ID, and the user ID. Media cache files older than seven days are removed at startup and rejected on read.
 
 `ApiCredentialsStore` keeps API ID and hash in plaintext `SharedPreferences`. `TelegramAuthManager` prefers those stored values and falls back to `BuildConfig` fields. The [configuration doc](configuration.md) lists every key and the [constraints doc](constraints.md) explains why credentials must stay out of `local.properties`.
 
