@@ -13,16 +13,14 @@ android {
 
     val localPropertiesFile = rootProject.file("local.properties")
     val localProperties =
-        providers.provider {
-            Properties().apply {
-                if (localPropertiesFile.isFile) {
-                    localPropertiesFile.inputStream().use(::load)
-                }
+        Properties().apply {
+            if (localPropertiesFile.isFile) {
+                localPropertiesFile.inputStream().use(::load)
             }
         }
 
     fun configValue(name: String): String =
-        localProperties.get().getProperty(name)?.trim()
+        localProperties.getProperty(name)?.trim()
             ?: providers.gradleProperty(name).orNull?.trim()
             ?: System.getenv(name)?.trim()
             ?: ""
@@ -49,16 +47,12 @@ android {
         targetSdk = 36
         versionCode = 3
         versionName = "0.1"
-
-        val apiId = configValue("TELEGRAM_API_ID")
-        val apiHash = configValue("TELEGRAM_API_HASH")
-        buildConfigField("String", "TELEGRAM_API_ID", "\"$apiId\"")
-        buildConfigField("String", "TELEGRAM_API_HASH", "\"$apiHash\"")
     }
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            isMinifyEnabled = true
+            isShrinkResources = true
             if (releaseStoreFile.isNotBlank()) {
                 signingConfig = signingConfigs.getByName("release")
             }

@@ -6,7 +6,7 @@ on:
       - 'v*'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -78,6 +78,12 @@ jobs:
           }
           echo "present=true" >> "$GITHUB_OUTPUT"
 
+      - name: unit tests
+        run: |
+          ./gradlew :app:testDebugUnitTest --console=plain -Dorg.gradle.java.home="$JAVA_HOME"
+          python3 -m unittest discover -s tests -v
+          python3 scripts/jni.py verify
+
       - name: build
         env:
           RELEASE_STORE_FILE: ${{ format('{0}/release.jks', github.workspace) }}
@@ -93,6 +99,8 @@ jobs:
 
   release:
     needs: [check-tag, build]
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
