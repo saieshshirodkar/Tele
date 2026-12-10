@@ -9,4 +9,8 @@ data class VideoChatItem(
     val title: String,
     val isSavedMessages: Boolean,
     val isSelected: Boolean = false,
-) : Serializable
+) : Serializable {
+    companion object {
+        private const val serialVersionUID: Long = 1884871243306707738L
+    }
+}
