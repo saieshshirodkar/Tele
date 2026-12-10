@@ -11,5 +11,4 @@ data class MediaUiState(
     val nextFromMessageId: Long = 0L,
     val videoChats: List<VideoChatItem> = emptyList(),
     val isSidebarLoading: Boolean = false,
-    val focusVersion: Int = 0,
 )

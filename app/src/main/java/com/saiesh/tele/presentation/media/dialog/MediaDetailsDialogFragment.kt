@@ -21,34 +21,37 @@ class MediaDetailsDialogFragment : BaseMediaDialogFragment(R.layout.dialog_media
         view.findViewById<View>(R.id.details_overlay).setOnClickListener { dismiss() }
         view.findViewById<TextView>(R.id.details_title).text = mediaItem.title
         view.findViewById<TextView>(R.id.details_body).text = buildDetailsText()
+        view.findViewById<View>(R.id.details_panel).requestFocus()
     }
 
     private fun buildDetailsText(): String {
+        val unknown = getString(R.string.details_unknown)
         val sizeLabel =
             if (mediaItem.fileSizeBytes > 0) {
                 Formatter.formatShortFileSize(requireContext(), mediaItem.fileSizeBytes)
             } else {
-                "Unknown"
+                unknown
             }
         val durationLabel =
             if (mediaItem.durationSeconds > 0) {
                 formatDuration(mediaItem.durationSeconds)
             } else {
-                "Unknown"
+                unknown
             }
         val dateLabel =
             if (mediaItem.date > 0) {
                 val date = Date(mediaItem.date * MILLIS_PER_SECOND)
                 SimpleDateFormat("dd MMM yyyy, HH:mm", Locale.getDefault()).format(date)
             } else {
-                "Unknown"
+                unknown
             }
-        return buildString {
-            append("Type: ").append(mediaItem.type.name).append('\n')
-            append("Duration: ").append(durationLabel).append('\n')
-            append("Size: ").append(sizeLabel).append('\n')
-            append("Date: ").append(dateLabel)
-        }
+        return getString(
+            R.string.details_summary,
+            mediaItem.type.name,
+            durationLabel,
+            sizeLabel,
+            dateLabel,
+        )
     }
 
     companion object {

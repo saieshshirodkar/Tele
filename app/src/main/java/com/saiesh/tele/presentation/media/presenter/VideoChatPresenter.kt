@@ -13,29 +13,28 @@ import com.saiesh.tele.domain.model.VideoChatItem
 
 private const val ITEM_MARGIN_DP = 6f
 private const val TEXT_SIZE_SP = 18f
-private const val TEXT_PADDING_HORIZONTAL = 36
-private const val TEXT_PADDING_VERTICAL = 26
+private const val TEXT_PADDING_HORIZONTAL_DP = 18f
+private const val TEXT_PADDING_VERTICAL_DP = 13f
 
 class VideoChatPresenter : Presenter() {
     override fun onCreateViewHolder(parent: ViewGroup): Presenter.ViewHolder {
         val context = parent.context
-        val marginPx =
+
+        fun dp(value: Float): Int =
             TypedValue
-                .applyDimension(
-                    TypedValue.COMPLEX_UNIT_DIP,
-                    ITEM_MARGIN_DP,
-                    context.resources.displayMetrics,
-                ).toInt()
+                .applyDimension(TypedValue.COMPLEX_UNIT_DIP, value, context.resources.displayMetrics)
+                .toInt()
+        val marginPx = dp(ITEM_MARGIN_DP)
         val textView =
             TextView(context).apply {
                 isFocusable = true
                 isFocusableInTouchMode = true
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, TEXT_SIZE_SP)
                 setPadding(
-                    TEXT_PADDING_HORIZONTAL,
-                    TEXT_PADDING_VERTICAL,
-                    TEXT_PADDING_HORIZONTAL,
-                    TEXT_PADDING_VERTICAL,
+                    dp(TEXT_PADDING_HORIZONTAL_DP),
+                    dp(TEXT_PADDING_VERTICAL_DP),
+                    dp(TEXT_PADDING_HORIZONTAL_DP),
+                    dp(TEXT_PADDING_VERTICAL_DP),
                 )
                 gravity = Gravity.CENTER_VERTICAL
                 layoutParams =

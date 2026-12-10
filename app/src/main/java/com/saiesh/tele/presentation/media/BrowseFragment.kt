@@ -1,8 +1,10 @@
 package com.saiesh.tele.presentation.media
 
+import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Typeface
+import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
 import android.text.Spanned
@@ -10,6 +12,7 @@ import android.text.style.StyleSpan
 import android.util.Log
 import android.widget.TextView
 import android.widget.Toast
+import androidx.core.net.toUri
 import androidx.fragment.app.activityViewModels
 import androidx.leanback.app.BrowseSupportFragment
 import androidx.leanback.widget.ArrayObjectAdapter
@@ -50,10 +53,8 @@ class BrowseFragment :
     private val chatAdapter = ArrayObjectAdapter(VideoChatPresenter())
     private val mediaHeader = HeaderItem(0, "Videos")
     private val chatHeader = HeaderItem(1, "Chats")
-    private var mediaRowViewHolder: ListRowPresenter.ViewHolder? = null
     private var pendingFocusFirstItem = false
     private var lastChatKey: Long? = null
-    private var lastFocusVersion = 0
     private val mediaDiff =
         object : DiffCallback<MediaItem>() {
             override fun areItemsTheSame(
@@ -93,6 +94,7 @@ class BrowseFragment :
     override fun onResume() {
         super.onResume()
         view?.post {
+            if (!isAdded) return@post
             if (isShowingHeaders) {
                 startHeadersTransition(false)
             }
@@ -127,9 +129,6 @@ class BrowseFragment :
             OnItemViewSelectedListener { _, item, rowViewHolder, _ ->
                 val listRowViewHolder = rowViewHolder as? ListRowPresenter.ViewHolder
                 val listRow = listRowViewHolder?.row as? ListRow
-                if (listRow?.adapter == mediaAdapter) {
-                    mediaRowViewHolder = listRowViewHolder
-                }
                 if (item is MediaItem) {
                     mediaViewModel.onItemFocused(item)
                     if (listRow?.adapter == mediaAdapter) {
@@ -158,7 +157,7 @@ class BrowseFragment :
                                 setSpan(StyleSpan(Typeface.BOLD), 0, rawTitle.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
                             }
                         title = boldTitle
-                        updateMediaItems(state.items, state.focusVersion)
+                        updateMediaItems(state.items)
                         updateChatItems(state.videoChats)
                     }
                 }
@@ -171,15 +170,9 @@ class BrowseFragment :
         }
     }
 
-    private fun updateMediaItems(
-        items: List<MediaItem>,
-        focusVersion: Int,
-    ) {
+    private fun updateMediaItems(items: List<MediaItem>) {
         mediaAdapter.setItems(items, mediaDiff)
-        val focusVersionChanged = focusVersion != lastFocusVersion
-        lastFocusVersion = focusVersion
-        val shouldFocus = pendingFocusFirstItem || focusVersionChanged
-        if (shouldFocus) {
+        if (pendingFocusFirstItem) {
             pendingFocusFirstItem = false
             focusMediaGrid()
         }
@@ -215,7 +208,7 @@ class BrowseFragment :
     private fun handleMediaClick(item: MediaItem) {
         if (item.type != MediaType.Video || item.fileId == null) return
         if (!isAdded) return
-        Toast.makeText(requireContext(), "Fetching fast link...", Toast.LENGTH_SHORT).show()
+        Toast.makeText(requireContext(), R.string.toast_fetching_fast_link, Toast.LENGTH_SHORT).show()
         mediaViewModel.requestFastLink(item) { url, error ->
             requireActivity().runOnUiThread {
                 if (!isAdded) return@runOnUiThread
@@ -223,41 +216,59 @@ class BrowseFragment :
                     Toast
                         .makeText(
                             requireContext(),
-                            error ?: "Fast link not found",
+                            error ?: getString(R.string.toast_fast_link_not_found),
                             Toast.LENGTH_LONG,
                         ).show()
                     return@runOnUiThread
                 }
-                Log.d("Tele", "Launching MPVTube with fast link")
-                val uri = android.net.Uri.parse(url)
-                val intent =
-                    Intent(Intent.ACTION_VIEW)
-                        .setDataAndType(uri, "video/*")
-                        .addCategory(Intent.CATEGORY_BROWSABLE)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-
-                val playerPackage = "com.mpvtube"
-                val hasPlayer =
-                    try {
-                        requireContext().packageManager.getPackageInfo(playerPackage, 0)
-                        true
-                    } catch (_: PackageManager.NameNotFoundException) {
-                        false
-                    }
-                if (hasPlayer) {
-                    intent.setClassName(playerPackage, "com.mpvtube.MainActivity")
-                    intent.putExtra(Intent.EXTRA_TITLE, item.title)
-                } else {
-                    Log.w("Tele", "MPVTube package not found: $playerPackage")
+                val uri = url.toUri()
+                if (uri.scheme != "https" && uri.scheme != "http") {
+                    Toast.makeText(requireContext(), R.string.toast_fast_link_not_found, Toast.LENGTH_LONG).show()
+                    return@runOnUiThread
                 }
-
-                try {
-                    requireContext().startActivity(intent)
-                } catch (e: Exception) {
-                    Log.e("Tele", "Failed to launch external player", e)
-                    Toast.makeText(requireContext(), "No player found", Toast.LENGTH_LONG).show()
-                }
+                launchPlayer(item, uri)
             }
+        }
+    }
+
+    private fun launchPlayer(
+        item: MediaItem,
+        uri: Uri,
+    ) {
+        val context = requireContext()
+        val playerPackage = "com.mpvtube"
+        val hasPlayer =
+            try {
+                context.packageManager.getPackageInfo(playerPackage, 0)
+                true
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+        if (hasPlayer) {
+            val explicit =
+                Intent(Intent.ACTION_VIEW)
+                    .setDataAndType(uri, "video/*")
+                    .setClassName(playerPackage, "com.mpvtube.MainActivity")
+                    .putExtra(Intent.EXTRA_TITLE, item.title)
+            try {
+                context.startActivity(explicit)
+                return
+            } catch (e: ActivityNotFoundException) {
+                Log.w("Tele", "MPVTube activity not found, falling back", e)
+            } catch (e: SecurityException) {
+                Log.w("Tele", "MPVTube activity not exported, falling back", e)
+            }
+        } else {
+            Log.w("Tele", "MPVTube package not found: $playerPackage")
+        }
+        val generic =
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "video/*")
+                .addCategory(Intent.CATEGORY_BROWSABLE)
+        try {
+            context.startActivity(generic)
+        } catch (e: ActivityNotFoundException) {
+            Toast.makeText(context, R.string.toast_no_player_found, Toast.LENGTH_LONG).show()
         }
     }
 
@@ -291,7 +302,7 @@ class BrowseFragment :
             if (error != null || !isAdded) return@deleteMediaItem
             requireActivity().runOnUiThread {
                 if (!isAdded) return@runOnUiThread
-                Toast.makeText(requireContext(), "Deleted", Toast.LENGTH_SHORT).show()
+                Toast.makeText(requireContext(), R.string.toast_deleted, Toast.LENGTH_SHORT).show()
             }
         }
     }

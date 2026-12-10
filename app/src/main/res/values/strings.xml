@@ -20,4 +20,24 @@
     <string name="context_cancel">Cancel</string>
     <string name="context_delete_title">Delete from chat?</string>
     <string name="context_delete_message">Delete \"%1$s\" from chat?</string>
+
+    <string name="toast_fetching_fast_link">Fetching fast link…</string>
+    <string name="toast_fast_link_not_found">Fast link not found</string>
+    <string name="toast_no_player_found">No player found</string>
+    <string name="toast_deleted">Deleted</string>
+    <string name="toast_press_back_again">Press back again to exit</string>
+
+    <string name="details_unknown">Unknown</string>
+    <string name="details_summary">Type: %1$s\nDuration: %2$s\nSize: %3$s\nDate: %4$s</string>
+
+    <string name="msg_enter_phone">Enter your phone number</string>
+    <string name="msg_enter_valid_api_id">Enter a valid API ID</string>
+    <string name="msg_enter_valid_api_hash">Enter a valid API Hash</string>
+    <string name="msg_enter_code">Enter the code from Telegram</string>
+    <string name="msg_enter_2fa_password">Enter your 2FA password</string>
+    <string name="msg_enter_api_keys">Enter your Telegram API ID and Hash</string>
+    <string name="msg_logging_out">Logging out…</string>
+    <string name="msg_closing_session">Closing session…</string>
+    <string name="msg_session_closed">Session closed</string>
+    <string name="msg_additional_verification">Telegram requires additional verification that this app cannot complete. Sign in from another device first.</string>
 </resources>

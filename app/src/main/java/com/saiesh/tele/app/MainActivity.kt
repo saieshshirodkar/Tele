@@ -44,7 +44,7 @@ class MainActivity : FragmentActivity() {
                         supportFragmentManager
                             .beginTransaction()
                             .replace(R.id.main_browse_fragment, AuthFragment())
-                            .commit()
+                            .commitAllowingStateLoss()
                     }
                 }
             }
@@ -57,7 +57,7 @@ class MainActivity : FragmentActivity() {
             supportFragmentManager
                 .beginTransaction()
                 .replace(R.id.main_browse_fragment, BrowseFragment())
-                .commit()
+                .commitAllowingStateLoss()
         }
     }
 
@@ -79,7 +79,7 @@ class MainActivity : FragmentActivity() {
                             }
                             waitingForExit = true
                             Toast
-                                .makeText(this@MainActivity, "Press back again to exit", Toast.LENGTH_SHORT)
+                                .makeText(this@MainActivity, R.string.toast_press_back_again, Toast.LENGTH_SHORT)
                                 .show()
                             handler.removeCallbacksAndMessages(null)
                             handler.postDelayed({ waitingForExit = false }, EXIT_HINT_DELAY_MS)

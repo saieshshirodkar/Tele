@@ -10,10 +10,12 @@
         android:background="#99000000" />
 
     <ScrollView
+        android:id="@+id/details_panel"
         android:layout_width="320dp"
         android:layout_height="match_parent"
         android:layout_gravity="end"
         android:background="@drawable/context_menu_background"
+        android:focusable="true"
         android:padding="24dp">
 
         <LinearLayout

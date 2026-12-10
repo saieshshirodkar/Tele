@@ -10,6 +10,8 @@ import com.saiesh.tele.domain.model.MediaItem
 import com.saiesh.tele.domain.model.MediaUiState
 import com.saiesh.tele.domain.model.SAVED_MESSAGES_TITLE
 import com.saiesh.tele.domain.repository.TeleRepository
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
@@ -21,18 +23,29 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.drinkless.tdlib.TdApi
+import java.util.concurrent.ConcurrentHashMap
+
+private const val THUMB_FLUSH_DELAY_MS = 250L
 
 class MediaViewModel(
     private val repository: TeleRepository = TeleRepositoryImpl(),
+    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(MediaUiState())
     val uiState: StateFlow<MediaUiState> = _uiState.asStateFlow()
     private val _events = Channel<String>(Channel.BUFFERED)
     val events: Flow<String> = _events.receiveAsFlow()
     private val pageSize = 30
-    private var isInitialized = false
-    private var loadGeneration = 0
-    private var sidebarGeneration = 0
+
+    @Volatile private var isInitialized = false
+
+    @Volatile private var loadGeneration = 0
+
+    @Volatile private var sidebarGeneration = 0
+
+    private val thumbInFlight = ConcurrentHashMap<Pair<Long, Long>, Boolean>()
+    private val pendingThumbPaths = ConcurrentHashMap<Pair<Long, Long>, String>()
+    private var thumbFlushJob: Job? = null
 
     private fun isMessageInSelectedChat(chatId: Long): Boolean {
         val state = _uiState.value
@@ -60,10 +73,7 @@ class MediaViewModel(
                         if (exists) {
                             current
                         } else {
-                            current.copy(
-                                items = listOf(newItem) + current.items,
-                                focusVersion = current.focusVersion + 1,
-                            )
+                            current.copy(items = listOf(newItem) + current.items)
                         }
                     }
                     fetchThumbnails(listOf(item))
@@ -78,16 +88,16 @@ class MediaViewModel(
             if (inSelected) {
                 _uiState.update { current ->
                     current.copy(
-                        items = current.items.filterNot { it.chatId == update.chatId && update.messageIds.contains(it.messageId) },
-                        focusVersion = current.focusVersion + 1,
+                        items =
+                            current.items.filterNot {
+                                it.chatId == update.chatId && update.messageIds.contains(it.messageId)
+                            },
                     )
                 }
             }
             triggerSidebarRefresh()
         }
     }
-
-    private var chatUpdateJob: Job? = null
 
     private val chatUpdateHandler: (TdApi.Object?) -> Unit = { update ->
         when (update) {
@@ -122,14 +132,16 @@ class MediaViewModel(
     }
 
     private fun loadCachedData() {
-        val cachedChats = TeleCache.loadVideoChats()
-        val cachedItems = TeleCache.loadMediaItems("saved")
-        if (cachedChats != null || cachedItems != null) {
-            _uiState.update {
-                it.copy(
-                    videoChats = cachedChats ?: it.videoChats,
-                    items = cachedItems ?: it.items,
-                )
+        viewModelScope.launch(ioDispatcher) {
+            val cachedChats = TeleCache.loadVideoChats()
+            val cachedItems = TeleCache.loadMediaItems("saved")
+            if (cachedChats != null || cachedItems != null) {
+                _uiState.update {
+                    it.copy(
+                        videoChats = cachedChats ?: it.videoChats,
+                        items = cachedItems ?: it.items,
+                    )
+                }
             }
         }
     }
@@ -139,7 +151,6 @@ class MediaViewModel(
         TdLibClient.removeDeleteMessageHandler(deleteMessageHandler)
         TdLibClient.removeUpdateHandler(chatUpdateHandler)
         repository.shutdown()
-        super.onCleared()
     }
 
     private fun sendError(message: String) {
@@ -171,7 +182,7 @@ class MediaViewModel(
             }
             error?.let(::sendError)
             if (error == null) {
-                TeleCache.saveMediaItems(items, "saved")
+                saveMediaCache(items, "saved")
             }
             fetchThumbnails(items)
         }
@@ -194,12 +205,6 @@ class MediaViewModel(
         title: String,
     ) {
         val chatKey = chatId.toString()
-        val cachedItems = TeleCache.loadMediaItems(chatKey)
-        if (cachedItems != null) {
-            _uiState.update {
-                it.copy(items = cachedItems)
-            }
-        }
         _uiState.update {
             it.copy(
                 isLoading = true,
@@ -213,6 +218,12 @@ class MediaViewModel(
         }
         updateSidebarSelection()
         val generation = ++loadGeneration
+        viewModelScope.launch(ioDispatcher) {
+            val cachedItems = TeleCache.loadMediaItems(chatKey)
+            if (cachedItems != null && generation == loadGeneration) {
+                _uiState.update { it.copy(items = cachedItems) }
+            }
+        }
         repository.loadChatMediaPaged(chatId, pageSize, null) { items, nextFromMessageId, error ->
             if (generation != loadGeneration) return@loadChatMediaPaged
             _uiState.update { current ->
@@ -225,7 +236,7 @@ class MediaViewModel(
             }
             error?.let(::sendError)
             if (error == null) {
-                TeleCache.saveMediaItems(items, chatKey)
+                saveMediaCache(items, chatKey)
             }
             fetchThumbnails(items)
         }
@@ -267,8 +278,8 @@ class MediaViewModel(
             current.copy(
                 items = merged,
                 isLoadingMore = false,
-                hasMore = nextFromMessageId != 0L,
-                nextFromMessageId = nextFromMessageId,
+                hasMore = if (error != null) current.hasMore else nextFromMessageId != 0L,
+                nextFromMessageId = if (error != null) current.nextFromMessageId else nextFromMessageId,
             )
         }
         error?.let(::sendError)
@@ -278,16 +289,54 @@ class MediaViewModel(
     }
 
     private fun fetchThumbnails(items: List<MediaItem>) {
-        items
-            .asSequence()
-            .filter { it.thumbnailFileId != null && it.thumbnailPath.isNullOrBlank() }
-            .forEach { item ->
-                repository.fetchThumbnailPath(item.thumbnailFileId!!) { path ->
-                    if (!path.isNullOrBlank()) {
-                        updateThumbnailPath(item.chatId, item.messageId, path)
-                    }
+        for (item in items) {
+            requestThumbnail(item)
+        }
+    }
+
+    private fun requestThumbnail(item: MediaItem) {
+        val fileId = item.thumbnailFileId ?: return
+        if (!item.thumbnailPath.isNullOrBlank()) return
+        val key = item.chatId to item.messageId
+        if (thumbInFlight.putIfAbsent(key, true) != null) return
+        repository.fetchThumbnailPath(fileId) { path ->
+            thumbInFlight.remove(key)
+            if (!path.isNullOrBlank()) {
+                pendingThumbPaths[key] = path
+                viewModelScope.launch { scheduleThumbFlush() }
+            }
+        }
+    }
+
+    private fun scheduleThumbFlush() {
+        thumbFlushJob?.cancel()
+        thumbFlushJob =
+            viewModelScope.launch {
+                delay(THUMB_FLUSH_DELAY_MS)
+                if (pendingThumbPaths.isEmpty()) return@launch
+                val paths = HashMap(pendingThumbPaths)
+                for (key in paths.keys) {
+                    pendingThumbPaths.remove(key)
+                }
+                _uiState.update { current ->
+                    current.copy(
+                        items =
+                            current.items.map { item ->
+                                val path = paths[item.chatId to item.messageId]
+                                if (path != null) item.copy(thumbnailPath = path) else item
+                            },
+                    )
                 }
             }
+    }
+
+    private fun saveMediaCache(
+        items: List<MediaItem>,
+        chatKey: String,
+    ) {
+        viewModelScope.launch(ioDispatcher) {
+            TeleCache.saveMediaItems(items, chatKey)
+        }
     }
 
     private fun updateSidebarSelection() {
@@ -323,7 +372,9 @@ class MediaViewModel(
             }
             error?.let(::sendError)
             if (error == null) {
-                TeleCache.saveVideoChats(chats)
+                viewModelScope.launch(ioDispatcher) {
+                    TeleCache.saveVideoChats(chats)
+                }
             }
         }
     }
@@ -353,28 +404,6 @@ class MediaViewModel(
     }
 
     fun onItemFocused(item: MediaItem) {
-        val fileId = item.thumbnailFileId
-        if (fileId != null && item.thumbnailPath.isNullOrBlank()) {
-            repository.fetchThumbnailPath(fileId) { path ->
-                if (!path.isNullOrBlank()) {
-                    updateThumbnailPath(item.chatId, item.messageId, path)
-                }
-            }
-        }
-    }
-
-    private fun updateThumbnailPath(
-        chatId: Long,
-        messageId: Long,
-        path: String,
-    ) {
-        _uiState.update { current ->
-            current.copy(
-                items =
-                    current.items.map { item ->
-                        if (item.chatId == chatId && item.messageId == messageId) item.copy(thumbnailPath = path) else item
-                    },
-            )
-        }
+        requestThumbnail(item)
     }
 }

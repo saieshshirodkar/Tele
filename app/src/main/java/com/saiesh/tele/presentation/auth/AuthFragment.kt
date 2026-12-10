@@ -49,8 +49,9 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
             }
         }
 
-        lifecycleScope.launch {
-            repeatOnLifecycle(Lifecycle.State.STARTED) {
+        var focusedStep: AuthStep? = null
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 viewModel.uiState.collect { state ->
                     title.text =
                         if (state.step == AuthStep.EnterApiKeys) {
@@ -98,6 +99,19 @@ class AuthFragment : Fragment(R.layout.fragment_auth) {
                             AuthStep.EnterPassword -> getString(R.string.auth_submit_password)
                             else -> getString(R.string.auth_submit)
                         }
+
+                    val focusTarget =
+                        when (state.step) {
+                            AuthStep.EnterApiKeys -> apiIdInput
+                            AuthStep.EnterPhone -> phoneInput
+                            AuthStep.EnterCode -> codeInput
+                            AuthStep.EnterPassword -> passwordInput
+                            AuthStep.Loading, AuthStep.Authorized -> null
+                        }
+                    if (focusTarget != null && focusedStep != state.step) {
+                        focusedStep = state.step
+                        focusTarget.post { focusTarget.requestFocus() }
+                    }
                 }
             }
         }
